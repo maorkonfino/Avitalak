@@ -33,8 +33,10 @@ export function slotsFor(input: SlotInput): number[] {
   const gap = settings.gapMin * MINUTE
   const slots: number[] = []
   for (const { start, end } of open) {
+    // Clocks change at night, never inside opening hours, so one conversion per interval is enough.
+    const opens = toUtc(date, start)
     for (let m = start; m + durationMin <= end; m += settings.slotStep) {
-      const from = toUtc(date, m)
+      const from = opens + (m - start) * MINUTE
       const to = from + durationMin * MINUTE
       if (from < earliest) continue
       if (busy.some((b) => from < b.end_ms + gap && to + gap > b.start_ms)) continue

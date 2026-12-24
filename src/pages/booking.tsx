@@ -1,0 +1,207 @@
+import { Hono, type Context } from 'hono'
+import { requestCode, verifyCode } from '../auth/codes'
+import { requireUser } from '../auth/guard'
+import { startSession } from '../auth/session'
+import { book } from '../db/appointments'
+import { getClientByEmail, normalizeEmail, upsertClientByEmail, type Client } from '../db/clients'
+import { isOpen, openSlots } from '../db/open'
+import { getSettings } from '../db/schedule'
+import { getTreatment, type Treatment } from '../db/treatments'
+import type { App } from '../env'
+import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
+import { addDays, formatHe, toLocal } from '../lib/time'
+import { notify, sendSoon } from '../mail/jobs'
+import { clientIp, localPath, readForm, validDate, validEmail, validName, validPhone } from './forms'
+import { Layout } from './layout'
+import { CodeForm, SlotPicker } from './parts'
+
+export const booking = new Hono<App>()
+
+const TAKEN = 'השעה הזו כבר לא פנויה. בחרי שעה אחרת.'
+
+async function findTreatment(c: Context<App>): Promise<Treatment | null> {
+  const t = await getTreatment(c.env.DB, Number(c.req.param('id')))
+  return t?.active ? t : null
+}
+
+async function picker(c: Context<App>, t: Treatment, opts: { date?: string; error?: string; notice?: string } = {}) {
+  const now = Date.now()
+  const today = toLocal(now).date
+  const { horizonDays } = await getSettings(c.env.DB)
+  const open = await openSlots(c.env.DB, t, today, addDays(today, horizonDays), now)
+  const date = opts.date && open.has(opts.date) ? opts.date : (open.keys().next().value ?? today)
+  const user = c.get('user')
+  const client = user ? await getClientByEmail(c.env.DB, user.email) : null
+  return c.html(
+    <Layout title={t.name} user={user}>
+      <section class="panel wide">
+        <h1>{t.name}</h1>
+        <p class="center">{duration(t.duration_min)} · {price(t.price_ils)}</p>
+        {t.description && <p class="pre">{t.description}</p>}
+        {opts.error && <p class="error" role="alert">{opts.error}</p>}
+        {opts.notice && <p class="notice" role="status">{opts.notice}</p>}
+        <SlotPicker open={open} date={date} href={(d) => `/book/${t.id}?date=${d}`} action={`/book/${t.id}/details`} method="get" submit="המשך" />
+        <details class="waitlist">
+          <summary>לא מצאת מועד מתאים? הצטרפי לרשימת ההמתנה</summary>
+          {user ? (
+            <form method="post" action="/waitlist">
+              <input type="hidden" name="treatment" value={String(t.id)} />
+              <label>תאריך<input type="date" name="date" min={today} max={addDays(today, horizonDays)} required /></label>
+              {!client && (
+                <>
+                  <label>שם מלא<input name="name" autocomplete="name" required maxlength={80} /></label>
+                  <label>טלפון<input name="phone" type="tel" autocomplete="tel" required /></label>
+                </>
+              )}
+              <button>עדכנו אותי</button>
+            </form>
+          ) : (
+            <p><a href={`/login?next=/book/${t.id}`}>התחברי</a> ונעדכן אותך במייל אם יתפנה מקום.</p>
+          )}
+        </details>
+        <p class="muted">{CANCEL_POLICY}</p>
+      </section>
+    </Layout>,
+  )
+}
+
+function DetailsPage({ t, start, client, email, user, error }: {
+  t: Treatment; start: number; client: Client | null; email: string; user: App['Variables']['user']; error?: string
+}) {
+  return (
+    <Layout title="פרטים" user={user}>
+      <section class="panel">
+        <h1>הפרטים שלך</h1>
+        <p class="notice">{t.name} · {formatHe(start)} · {price(t.price_ils)}</p>
+        {error && <p class="error" role="alert">{error}</p>}
+        <form method="post" action={`/book/${t.id}/details`}>
+          <input type="hidden" name="start" value={String(start)} />
+          <label>שם מלא<input name="name" autocomplete="name" value={client?.name ?? ''} required maxlength={80} /></label>
+          <label>טלפון<input name="phone" type="tel" autocomplete="tel" value={client?.phone ?? ''} required /></label>
+          <label>דוא"ל<input name="email" type="email" autocomplete="email" value={email} required readonly={!!user} /></label>
+          <label class="check"><input type="checkbox" name="policy" required />קראתי ואני מאשרת: {CANCEL_POLICY}</label>
+          <label class="check"><input type="checkbox" name="optin" checked={!!client?.marketing_opt_in} />אשמח לקבל עדכונים ומבצעים במייל</label>
+          <button>{user ? 'קביעת התור' : 'שליחת קוד אישור'}</button>
+        </form>
+      </section>
+    </Layout>
+  )
+}
+
+booking.get('/book/:id', async (c) => {
+  const t = await findTreatment(c)
+  if (!t) return c.notFound()
+  return picker(c, t, { date: c.req.query('date'), notice: c.req.query('waiting') ? 'נרשמת לרשימת ההמתנה.' : undefined })
+})
+
+booking.get('/book/:id/details', async (c) => {
+  const t = await findTreatment(c)
+  if (!t) return c.notFound()
+  const start = Number(c.req.query('start'))
+  if (!(await isOpen(c.env.DB, t, start, Date.now()))) return picker(c, t, { error: TAKEN })
+  const user = c.get('user')
+  const client = user ? await getClientByEmail(c.env.DB, user.email) : null
+  return c.html(<DetailsPage t={t} start={start} client={client} email={user?.email ?? ''} user={user} />)
+})
+
+/** Reads and checks the details form; the same fields come back with the code. */
+async function readDetails(c: Context<App>) {
+  const f = await readForm(c)
+  const user = c.get('user')
+  const d = {
+    start: Number(f('start')),
+    name: f('name'),
+    phone: f('phone'),
+    email: normalizeEmail(user?.email ?? f('email')),
+    optIn: f('optin') === 'on',
+  }
+  const error = !validName(d.name) ? 'חסר שם.'
+    : !validPhone(d.phone) ? 'מספר הטלפון לא תקין.'
+    : !validEmail(d.email) ? 'כתובת הדוא"ל לא תקינה.'
+    : f('policy') !== 'on' ? 'יש לאשר את מדיניות הביטולים.'
+    : ''
+  return { ...d, error, code: f('code') }
+}
+
+type Details = Awaited<ReturnType<typeof readDetails>>
+
+const carried = (d: Details) => ({
+  start: String(d.start), name: d.name, phone: d.phone, email: d.email, policy: 'on', optin: d.optIn ? 'on' : '',
+})
+
+async function complete(c: Context<App>, t: Treatment, d: Details) {
+  const client = await upsertClientByEmail(c.env.DB, d)
+  if (!(await isOpen(c.env.DB, t, d.start, Date.now()))) return picker(c, t, { error: TAKEN, date: toLocal(d.start).date })
+  const { gapMin } = await getSettings(c.env.DB)
+  const id = await book(c.env.DB, { clientId: client.id, treatment: t, startMs: d.start, gapMin })
+  if (!id) return picker(c, t, { error: TAKEN, date: toLocal(d.start).date })
+  await c.env.DB.prepare('DELETE FROM waitlist WHERE client_id = ? AND treatment_id = ? AND date = ?')
+    .bind(client.id, t.id, toLocal(d.start).date)
+    .run()
+  await notify(c.env, 'booked', id, true)
+  sendSoon(c)
+  return c.redirect('/account?done=booked')
+}
+
+booking.post('/book/:id/details', async (c) => {
+  const t = await findTreatment(c)
+  if (!t) return c.notFound()
+  const d = await readDetails(c)
+  const user = c.get('user')
+  if (d.error) {
+    const client = user ? await getClientByEmail(c.env.DB, user.email) : null
+    return c.html(<DetailsPage t={t} start={d.start} client={client} email={d.email} user={user} error={d.error} />, 400)
+  }
+  if (!(await isOpen(c.env.DB, t, d.start, Date.now()))) return picker(c, t, { error: TAKEN })
+  if (user) return complete(c, t, d)
+
+  const sent = await requestCode(c.env, d.email, clientIp(c), Date.now())
+  if (!sent.ok && sent.reason === 'limit') {
+    return picker(c, t, { error: `לא הצלחנו לשלוח קוד כרגע. אפשר לקבוע בוואטסאפ: ${CONTACT.phone}` })
+  }
+  sendSoon(c)
+  return c.html(
+    <Layout title="אישור" user={null}>
+      <CodeForm action={`/book/${t.id}/confirm`} email={d.email} hidden={carried(d)} />
+    </Layout>,
+  )
+})
+
+booking.post('/book/:id/confirm', async (c) => {
+  const t = await findTreatment(c)
+  if (!t) return c.notFound()
+  const d = await readDetails(c)
+  if (d.error) return picker(c, t, { error: d.error })
+  if (!c.get('user')) {
+    if (!(await verifyCode(c.env, d.email, d.code, Date.now()))) {
+      return c.html(
+        <Layout title="אישור" user={null}>
+          <CodeForm action={`/book/${t.id}/confirm`} email={d.email} hidden={carried(d)} error="הקוד שגוי או שפג תוקפו." />
+        </Layout>,
+        400,
+      )
+    }
+    await startSession(c, d.email)
+  }
+  return complete(c, t, d)
+})
+
+booking.post('/waitlist', requireUser, async (c) => {
+  const f = await readForm(c)
+  const user = c.get('user')!
+  const t = await getTreatment(c.env.DB, Number(f('treatment')))
+  if (!t?.active) return c.notFound()
+  const date = f('date')
+  const today = toLocal(Date.now()).date
+  const { horizonDays } = await getSettings(c.env.DB)
+  if (!validDate(date) || date < today || date > addDays(today, horizonDays)) return picker(c, t, { error: 'בחרי תאריך קרוב.' })
+  let client = await getClientByEmail(c.env.DB, user.email)
+  if (!client) {
+    if (!validName(f('name')) || !validPhone(f('phone'))) return picker(c, t, { error: 'חסרים שם או טלפון.' })
+    client = await upsertClientByEmail(c.env.DB, { email: user.email, name: f('name'), phone: f('phone') })
+  }
+  await c.env.DB.prepare('INSERT OR IGNORE INTO waitlist (client_id, treatment_id, date, created_at) VALUES (?, ?, ?, ?)')
+    .bind(client.id, t.id, date, Date.now())
+    .run()
+  return c.redirect(localPath(`/book/${t.id}?waiting=1`))
+})

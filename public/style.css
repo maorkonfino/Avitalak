@@ -71,3 +71,11 @@ textarea { min-height: 7rem; }
 .week > section { border: 1px solid var(--line); border-radius: 8px; padding: .5rem; }
 .week h3 { font-size: 1rem; margin: 0 0 .5rem; }
 @media (max-width: 40rem) { h1 { font-size: 1.8rem; } .about-text { padding: 1.25rem; } .grid { grid-template-columns: 1fr 1fr; gap: .5rem; } .card { padding: .75rem; } }
+.panel.wide { max-width: 40rem; }
+.center { text-align: center; }
+.days { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: none; gap: .4rem; border-bottom: 1px solid var(--line); }
+.days a { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; padding: .4rem .7rem; white-space: nowrap; }
+.days a.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.slots { border: 0; padding: 0; }
+summary { cursor: pointer; }
+.waitlist { margin-top: 2rem; }

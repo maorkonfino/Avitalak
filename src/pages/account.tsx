@@ -1,0 +1,222 @@
+import { Hono, type Context } from 'hono'
+import { requestCode, verifyCode } from '../auth/codes'
+import { requireUser } from '../auth/guard'
+import { endSession, startSession } from '../auth/session'
+import { canClientChange, forClient, getAppointment, move, setStatus, type Appointment } from '../db/appointments'
+import { getClientByEmail, normalizeEmail } from '../db/clients'
+import { isOpen, openSlots } from '../db/open'
+import { getSettings } from '../db/schedule'
+import { getTreatment } from '../db/treatments'
+import type { App } from '../env'
+import { CONTACT, price, waLink } from '../lib/text'
+import { addDays, formatHe, toLocal } from '../lib/time'
+import { notify, onFreed, sendSoon } from '../mail/jobs'
+import { clientIp, localPath, readForm, validEmail } from './forms'
+import { Layout } from './layout'
+import { CodeForm, SlotPicker } from './parts'
+
+export const account = new Hono<App>()
+
+const TOO_LATE = 'נשארו פחות מ-24 שעות לתור, ולכן אי אפשר לשנות או לבטל כאן. ביטול בשלב הזה מחויב בתשלום מלא. צרי קשר עם אביטל.'
+
+function LoginPage({ next, error }: { next: string; error?: string }) {
+  return (
+    <Layout title="התחברות">
+      <section class="panel">
+        <h1>התחברות</h1>
+        <p>בלי סיסמה: נשלח אלייך קוד חד-פעמי.</p>
+        {error && <p class="error" role="alert">{error}</p>}
+        <form method="post" action="/login">
+          <input type="hidden" name="next" value={next} />
+          <label>דוא"ל<input name="email" type="email" autocomplete="email" required /></label>
+          <button>שליחת קוד</button>
+        </form>
+      </section>
+    </Layout>
+  )
+}
+
+account.get('/login', (c) => {
+  const next = localPath(c.req.query('next') ?? '')
+  return c.get('user') ? c.redirect(next) : c.html(<LoginPage next={next} />)
+})
+
+account.post('/login', async (c) => {
+  const f = await readForm(c)
+  const email = normalizeEmail(f('email'))
+  const next = localPath(f('next'))
+  if (!validEmail(email)) return c.html(<LoginPage next={next} error='כתובת הדוא"ל לא תקינה.' />, 400)
+  const sent = await requestCode(c.env, email, clientIp(c), Date.now())
+  if (!sent.ok && sent.reason === 'limit') return c.html(<LoginPage next={next} error="יותר מדי ניסיונות. נסי שוב מאוחר יותר." />, 429)
+  sendSoon(c)
+  return c.html(
+    <Layout title="אישור">
+      <CodeForm action="/login/confirm" email={email} hidden={{ email, next }} />
+    </Layout>,
+  )
+})
+
+account.post('/login/confirm', async (c) => {
+  const f = await readForm(c)
+  const email = normalizeEmail(f('email'))
+  const next = localPath(f('next'))
+  if (!(await verifyCode(c.env, email, f('code'), Date.now()))) {
+    return c.html(
+      <Layout title="אישור">
+        <CodeForm action="/login/confirm" email={email} hidden={{ email, next }} error="הקוד שגוי או שפג תוקפו." />
+      </Layout>,
+      400,
+    )
+  }
+  await startSession(c, email)
+  return c.redirect(next)
+})
+
+account.post('/logout', async (c) => {
+  await endSession(c)
+  return c.redirect('/')
+})
+
+const DONE: Record<string, string> = { booked: 'התור נקבע! שלחנו אישור במייל.', moved: 'התור עודכן.', cancelled: 'התור בוטל.' }
+const STATUS = { booked: '', cancelled: 'בוטל', done: 'בוצע', no_show: 'לא הגעת' }
+
+async function accountPage(c: Context<App>, opts: { error?: string; status?: 400 } = {}) {
+  const user = c.get('user')!
+  const client = await getClientByEmail(c.env.DB, user.email)
+  const all = client ? await forClient(c.env.DB, client.id) : []
+  const now = Date.now()
+  const upcoming = all.filter((a) => a.status === 'booked' && a.end_ms > now).reverse()
+  const past = all.filter((a) => !upcoming.includes(a))
+  const waiting = client
+    ? (await c.env.DB.prepare(
+        `SELECT w.id, w.date, t.name FROM waitlist w JOIN treatments t ON t.id = w.treatment_id WHERE w.client_id = ? AND w.date >= ? ORDER BY w.date`,
+      ).bind(client.id, toLocal(now).date).all<{ id: number; date: string; name: string }>()).results
+    : []
+  const done = DONE[c.req.query('done') ?? '']
+  return c.html(
+    <Layout title="האזור שלי" user={user}>
+      <section class="panel wide">
+        <h1>{client ? `שלום ${client.name}` : 'האזור שלי'}</h1>
+        {done && <p class="notice" role="status">{done}</p>}
+        {opts.error && <p class="error" role="alert">{opts.error}</p>}
+        <h2>התורים הקרובים</h2>
+        {upcoming.length === 0 && <p>אין תורים קרובים. <a href="/#book">לקביעת תור</a></p>}
+        <ul class="list">
+          {upcoming.map((a) => (
+            <li>
+              <strong>{a.treatment_name}</strong>
+              <p>{formatHe(a.start_ms)} · {price(a.price_ils)}</p>
+              {canClientChange(a.start_ms, now) ? (
+                <div class="row">
+                  <a class="button ghost" href={`/account/${a.id}/move`}>שינוי מועד</a>
+                  <details>
+                    <summary class="button ghost">ביטול</summary>
+                    <form method="post" action={`/account/${a.id}/cancel`}>
+                      <button class="danger">כן, לבטל את התור</button>
+                    </form>
+                  </details>
+                </div>
+              ) : (
+                <p class="muted">{TOO_LATE} <a href={waLink(CONTACT.phone, 'היי אביטל, לגבי התור שלי: ')}>וואטסאפ</a></p>
+              )}
+            </li>
+          ))}
+        </ul>
+        {waiting.length > 0 && (
+          <>
+            <h2>רשימת המתנה</h2>
+            <ul class="list">
+              {waiting.map((w) => (
+                <li class="row">
+                  <span>{w.name}, {w.date.split('-').reverse().join('.')}</span>
+                  <form method="post" action={`/account/waitlist/${w.id}/remove`}><button class="ghost">הסרה</button></form>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {past.length > 0 && (
+          <details>
+            <summary>תורים קודמים</summary>
+            <ul class="list">
+              {past.map((a) => <li>{a.treatment_name} · {formatHe(a.start_ms)} {STATUS[a.status]}</li>)}
+            </ul>
+          </details>
+        )}
+        <form method="post" action="/logout"><button class="ghost">התנתקות</button></form>
+      </section>
+    </Layout>,
+    opts.status ?? 200,
+  )
+}
+
+/** The signed-in client's own upcoming appointment, or null. */
+async function ownAppointment(c: Context<App>): Promise<Appointment | null> {
+  const client = await getClientByEmail(c.env.DB, c.get('user')!.email)
+  const a = await getAppointment(c.env.DB, Number(c.req.param('id')))
+  return client && a && a.client_id === client.id && a.status === 'booked' ? a : null
+}
+
+account.get('/account', requireUser, (c) => accountPage(c))
+
+account.get('/account/:id/move', requireUser, async (c) => {
+  const a = await ownAppointment(c)
+  if (!a) return c.notFound()
+  const now = Date.now()
+  if (!canClientChange(a.start_ms, now)) return accountPage(c, { error: TOO_LATE, status: 400 })
+  const t = (await getTreatment(c.env.DB, a.treatment_id))!
+  const today = toLocal(now).date
+  const { horizonDays } = await getSettings(c.env.DB)
+  const duration_min = (a.end_ms - a.start_ms) / 60_000
+  const open = await openSlots(c.env.DB, { ...t, duration_min }, today, addDays(today, horizonDays), now, { exceptId: a.id })
+  const asked = c.req.query('date') ?? ''
+  const date = open.has(asked) ? asked : (open.keys().next().value ?? today)
+  return c.html(
+    <Layout title="שינוי מועד" user={c.get('user')}>
+      <section class="panel wide">
+        <h1>שינוי מועד</h1>
+        <p class="center">{a.treatment_name}, כרגע {formatHe(a.start_ms)}</p>
+        {c.req.query('taken') && <p class="error" role="alert">השעה הזו כבר לא פנויה. בחרי שעה אחרת.</p>}
+        <SlotPicker open={open} date={date} href={(d) => `/account/${a.id}/move?date=${d}`} action={`/account/${a.id}/move`} method="post" submit="שינוי התור" />
+      </section>
+    </Layout>,
+  )
+})
+
+account.post('/account/:id/move', requireUser, async (c) => {
+  const a = await ownAppointment(c)
+  if (!a) return c.notFound()
+  const now = Date.now()
+  if (!canClientChange(a.start_ms, now)) return accountPage(c, { error: TOO_LATE, status: 400 })
+  const f = await readForm(c)
+  const start = Number(f('start'))
+  const t = (await getTreatment(c.env.DB, a.treatment_id))!
+  const duration_min = (a.end_ms - a.start_ms) / 60_000
+  const { gapMin } = await getSettings(c.env.DB)
+  if (!(await isOpen(c.env.DB, { ...t, duration_min }, start, now, a.id)) || !(await move(c.env.DB, a.id, start, gapMin))) {
+    return c.redirect(`/account/${a.id}/move?taken=1`)
+  }
+  await notify(c.env, 'moved', a.id, true)
+  await onFreed(c.env, a.start_ms)
+  sendSoon(c)
+  return c.redirect('/account?done=moved')
+})
+
+account.post('/account/:id/cancel', requireUser, async (c) => {
+  const a = await ownAppointment(c)
+  if (!a) return c.notFound()
+  if (!canClientChange(a.start_ms, Date.now())) return accountPage(c, { error: TOO_LATE, status: 400 })
+  await setStatus(c.env.DB, a.id, 'cancelled')
+  await notify(c.env, 'cancelled', a.id, true)
+  await onFreed(c.env, a.start_ms)
+  sendSoon(c)
+  return c.redirect('/account?done=cancelled')
+})
+
+account.post('/account/waitlist/:id/remove', requireUser, async (c) => {
+  const client = await getClientByEmail(c.env.DB, c.get('user')!.email)
+  if (client) {
+    await c.env.DB.prepare('DELETE FROM waitlist WHERE id = ? AND client_id = ?').bind(Number(c.req.param('id')), client.id).run()
+  }
+  return c.redirect('/account')
+})
