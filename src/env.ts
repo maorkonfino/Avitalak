@@ -6,3 +6,7 @@ export type Env = {
   SITE_URL: string
   MAIL_FROM: string
 }
+
+export type User = { email: string; isAdmin: boolean }
+
+export type App = { Bindings: Env; Variables: { user: User | null } }

@@ -1,0 +1,110 @@
+import { Hono } from 'hono'
+import { CATEGORIES, listTreatments, type Treatment } from '../db/treatments'
+import type { App } from '../env'
+import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
+import { Layout } from './layout'
+
+export const publicPages = new Hono<App>()
+
+function Card({ t }: { t: Treatment }) {
+  return (
+    <article class={`card ${t.category}`}>
+      <h3>{t.name}</h3>
+      {t.description && (
+        <details>
+          <summary>פרטים</summary>
+          <p class="pre">{t.description}</p>
+        </details>
+      )}
+      <p class="meta">
+        {duration(t.duration_min)}
+        <br />
+        {price(t.price_ils)}
+      </p>
+      <a class="button" href={`/book/${t.id}`} aria-label={`קביעת תור: ${t.name}`}>קבעי תור</a>
+    </article>
+  )
+}
+
+function About() {
+  return (
+    <section class="about">
+      <img src="/avital-photo.avif" alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
+      <div class="about-text">
+        <h2>נעים להכיר,</h2>
+        <p>אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.</p>
+        <p>פרפקציוניסטית שלא מתפשרת על איכות, אסתטיקה וסטריליות. שמה לה למטרה לטפל ולשרת ברמה גבוהה לכל לקוחה ותלמידה.</p>
+        <p>אביטל התחילה להתעסק בתחום הגבות לפני 15 שנים, אחרי שהרסו לה את הגבות, ומאז הפכה לאחראית על שיקום הגבות של כל הסובבים אותה. את העסק פתחה ב-2016 כדי לעסוק בתחום הציפורניים. בתור כוססת ציפורניים היא לא הצליחה למצוא מישהי שתדע להתמודד עם הציפורניים שלה וכך נפתחה לעוד תחום מעבר לגבות.</p>
+        <p>היום היא מעצבת ויוצרת גבות במראה טבעי בשיטת המיקרובליידינג. בתחום הציפורניים היא עובדת בשיטה של בניה משקמת לציפורניים פגועות והצליחה לעזור לעשרות נשים להפסיק לכסוס ציפורניים ולגלות את היד הנשית שתמיד חלמו עליה.</p>
+        <p>מה עוד היא עושה בקליניקה? טיפולי הרמת גבות לתיקון צמיחה הפוכה, עיבוי והחלקת שיערות קופצות. טיפולי הרמת ריסים ולק ג'ל עם תיקון מבנה אנטומי.</p>
+        <p>את הידע שלה היא גם מעבירה הלאה. לאביטל יש תואר ראשון בחינוך ותעודת הוראה והיא מעבירה הדרכות והשתלמויות במכללות ובקליניקה הפרטית שלה.</p>
+        <p>אביטל כאן לשירותך, מוכנה להגשים לך חלום לגבות מושלמות, ריסים מהפנטות וידיים מטופחות ונשיות.</p>
+        <a class="button ghost" href={waLink(CONTACT.phone, 'היי אביטל, ')}>צרי איתי קשר</a>
+      </div>
+    </section>
+  )
+}
+
+publicPages.get('/', async (c) => {
+  const treatments = (await listTreatments(c.env.DB)).filter((t) => t.category !== 'courses')
+  const tabs = Object.entries(CATEGORIES).filter(([key]) => key !== 'courses')
+  return c.html(
+    <Layout title="דף בית" user={c.get('user')}>
+      <section id="book" class="services">
+        <h1>קביעת תור</h1>
+        <fieldset class="tabs">
+          <legend class="sr">סינון לפי קטגוריה</legend>
+          <label><input type="radio" name="cat" id="cat-all" checked />כל השירותים</label>
+          {tabs.map(([key, label]) => (
+            <label><input type="radio" name="cat" id={`cat-${key}`} />{label}</label>
+          ))}
+        </fieldset>
+        <div class="grid">{treatments.map((t) => <Card t={t} />)}</div>
+      </section>
+      <section class="offer">
+        <h2>חבילת מיקרובליידינג</h2>
+        <p>{price(1600)}, בתוקף למשך 3 חודשים</p>
+        <a class="button" href={waLink(CONTACT.phone, 'היי אביטל, אשמח לפרטים על חבילת המיקרובליידינג')}>לפרטים בוואטסאפ</a>
+      </section>
+      <About />
+    </Layout>,
+  )
+})
+
+publicPages.get('/courses', async (c) => {
+  const courses = (await listTreatments(c.env.DB)).filter((t) => t.category === 'courses')
+  return c.html(
+    <Layout title="קורסים" user={c.get('user')}>
+      <section class="services">
+        <h1>קורסים</h1>
+        <div class="grid">{courses.map((t) => <Card t={t} />)}</div>
+      </section>
+    </Layout>,
+  )
+})
+
+publicPages.get('/about', (c) =>
+  c.html(
+    <Layout title="עלי" user={c.get('user')}>
+      <About />
+    </Layout>,
+  ),
+)
+
+publicPages.get('/policies', (c) =>
+  c.html(
+    <Layout title="מדיניות" user={c.get('user')}>
+      <section class="prose">
+        <h1>מדיניות ביטולים</h1>
+        <p>{CANCEL_POLICY}</p>
+        <h2>פרטיות</h2>
+        <p>לצורך קביעת תור נשמרים שם, טלפון, כתובת דוא"ל והיסטוריית התורים. המידע משמש לניהול התורים בלבד ואינו נמכר או מועבר לצד שלישי, למעט ספקי האחסון ושליחת הדוא"ל של האתר. לא נאסף מידע רפואי.</p>
+        <p>הודעות פרסומיות נשלחות רק למי שאישרה זאת, ואפשר להסיר את עצמך בכל הודעה.</p>
+        <p>לעיון, תיקון או מחיקה של הפרטים: <a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
+        <p>האתר משתמש בעוגייה אחת, לצורך התחברות.</p>
+        <h2>נגישות</h2>
+        <p>האתר נבנה לפי עקרונות הנגישות: ניווט מקלדת, ניגודיות צבעים, טקסט חלופי לתמונות ומבנה כותרות ברור. נתקלת בקושי? אפשר לפנות אלינו בטלפון <a href={`tel:${CONTACT.phone}`}>{CONTACT.phone}</a> ונעזור.</p>
+      </section>
+    </Layout>,
+  ),
+)
