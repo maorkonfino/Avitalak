@@ -48,7 +48,8 @@ export async function flush(env: Env, now: number): Promise<number> {
   for (const row of results) {
     try {
       await send(env, { to: row.to_email, subject: row.subject, body: row.body })
-      await env.DB.prepare(`UPDATE outbox SET status = 'sent', sent_ms = ?, error = NULL WHERE id = ?`).bind(now, row.id).run()
+      await env.DB.prepare(`UPDATE outbox SET status = 'sent', sent_ms = ?, error = NULL,
+        body = CASE WHEN priority = 0 THEN '' ELSE body END, subject = CASE WHEN priority = 0 THEN '' ELSE subject END WHERE id = ?`).bind(now, row.id).run()
       sent++
     } catch (e) {
       await env.DB.prepare(
