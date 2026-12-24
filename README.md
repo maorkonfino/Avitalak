@@ -28,7 +28,7 @@ npm run typecheck
    npx wrangler secret put ADMIN_EMAILS      # who may manage the site, comma separated
    npx wrangler secret put RESEND_API_KEY
    ```
-4. Set `SITE_URL` in `wrangler.jsonc` to the address the site will have (first the `workers.dev` one).
+4. `SITE_URL` in `wrangler.jsonc` is the site's public address (currently the `workers.dev` one).
 5. `npm run deploy`
 
 Email: `MAIL_FROM` in `wrangler.jsonc` starts as `onboarding@resend.dev`, which Resend delivers only to
