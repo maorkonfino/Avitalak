@@ -51,8 +51,8 @@ The owner does not need the old code or database kept, so A was chosen as the be
 ## The build
 
 Same repository, written from scratch. The old app is removed (it stays in git history). TypeScript
-throughout: prerendered pages with small interactive parts for booking and
-management, a small API on a Worker, D1 for data. The builder picks libraries.
+throughout: pages rendered on a Worker (so edited prices and hours show at
+once) with small interactive parts, D1 for data. The builder picks libraries.
 
 ### Public pages
 
