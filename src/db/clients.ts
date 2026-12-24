@@ -1,0 +1,42 @@
+export type Client = {
+  id: number
+  name: string
+  phone: string
+  email: string | null
+  notes: string
+  marketing_opt_in: number
+  created_at: number
+}
+
+export const normalizeEmail = (email: string) => email.trim().toLowerCase()
+
+export function getClient(db: D1Database, id: number): Promise<Client | null> {
+  return db.prepare('SELECT * FROM clients WHERE id = ?').bind(id).first<Client>()
+}
+
+export function getClientByEmail(db: D1Database, email: string): Promise<Client | null> {
+  return db.prepare('SELECT * FROM clients WHERE email = ?').bind(normalizeEmail(email)).first<Client>()
+}
+
+export async function upsertClientByEmail(
+  db: D1Database,
+  c: { email: string; name: string; phone: string; optIn?: boolean },
+): Promise<Client> {
+  const row = await db
+    .prepare(
+      `INSERT INTO clients (email, name, phone, marketing_opt_in, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
+       ON CONFLICT (email) DO UPDATE SET name = ?2, phone = ?3, marketing_opt_in = max(marketing_opt_in, ?4)
+       RETURNING *`,
+    )
+    .bind(normalizeEmail(c.email), c.name.trim(), c.phone.trim(), c.optIn ? 1 : 0, Date.now())
+    .first<Client>()
+  return row!
+}
+
+export async function createClient(db: D1Database, c: { name: string; phone: string; email?: string }): Promise<Client> {
+  const row = await db
+    .prepare('INSERT INTO clients (name, phone, email, created_at) VALUES (?, ?, ?, ?) RETURNING *')
+    .bind(c.name.trim(), c.phone.trim(), c.email ? normalizeEmail(c.email) : null, Date.now())
+    .first<Client>()
+  return row!
+}

@@ -1,0 +1,97 @@
+import type { Treatment } from './treatments'
+
+export type Status = 'booked' | 'cancelled' | 'done' | 'no_show'
+
+export type Appointment = {
+  id: number
+  client_id: number
+  treatment_id: number
+  treatment_name: string
+  price_ils: number
+  start_ms: number
+  end_ms: number
+  status: Status
+  created_at: number
+  updated_at: number
+}
+
+export type AppointmentWithClient = Appointment & { client_name: string; client_phone: string; client_email: string | null }
+
+const MINUTE = 60_000
+const SELECT = `SELECT a.*, c.name AS client_name, c.phone AS client_phone, c.email AS client_email
+  FROM appointments a JOIN clients c ON c.id = a.client_id`
+
+/**
+ * One statement, so two requests cannot both take a slot: D1 runs writes one at a time.
+ * Returns the new id, or null if the time is taken.
+ */
+export async function book(
+  db: D1Database,
+  input: { clientId: number; treatment: Treatment; startMs: number; gapMin: number },
+): Promise<number | null> {
+  const { clientId, treatment: t, startMs, gapMin } = input
+  const end = startMs + t.duration_min * MINUTE
+  const gap = gapMin * MINUTE
+  const row = await db
+    .prepare(
+      `INSERT INTO appointments (client_id, treatment_id, treatment_name, price_ils, start_ms, end_ms, created_at, updated_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7
+       WHERE NOT EXISTS (SELECT 1 FROM appointments WHERE status = 'booked' AND start_ms < ?6 + ?8 AND end_ms + ?8 > ?5)
+       RETURNING id`,
+    )
+    .bind(clientId, t.id, t.name, t.price_ils, startMs, end, Date.now(), gap)
+    .first<{ id: number }>()
+  return row?.id ?? null
+}
+
+export async function move(db: D1Database, id: number, startMs: number, gapMin: number): Promise<boolean> {
+  const gap = gapMin * MINUTE
+  const { meta } = await db
+    .prepare(
+      `UPDATE appointments SET start_ms = ?2, end_ms = ?2 + (end_ms - start_ms), updated_at = ?3
+       WHERE id = ?1 AND status = 'booked' AND NOT EXISTS (
+         SELECT 1 FROM appointments o WHERE o.id != ?1 AND o.status = 'booked'
+           AND o.start_ms < ?2 + (appointments.end_ms - appointments.start_ms) + ?4 AND o.end_ms + ?4 > ?2)`,
+    )
+    .bind(id, startMs, Date.now(), gap)
+    .run()
+  return meta.changes > 0
+}
+
+export async function setStatus(db: D1Database, id: number, status: Status): Promise<void> {
+  await db.prepare('UPDATE appointments SET status = ?, updated_at = ? WHERE id = ?').bind(status, Date.now(), id).run()
+}
+
+export function getAppointment(db: D1Database, id: number): Promise<AppointmentWithClient | null> {
+  return db.prepare(`${SELECT} WHERE a.id = ?`).bind(id).first<AppointmentWithClient>()
+}
+
+/** Appointments overlapping the window, cancelled ones included. */
+export async function between(db: D1Database, fromMs: number, toMs: number): Promise<AppointmentWithClient[]> {
+  const { results } = await db
+    .prepare(`${SELECT} WHERE a.start_ms < ?2 AND a.end_ms > ?1 ORDER BY a.start_ms`)
+    .bind(fromMs, toMs)
+    .all<AppointmentWithClient>()
+  return results
+}
+
+/** Times that are taken in the window. */
+export async function busyBetween(db: D1Database, fromMs: number, toMs: number, exceptId = 0) {
+  const { results } = await db
+    .prepare(`SELECT start_ms, end_ms FROM appointments WHERE status = 'booked' AND start_ms < ?2 AND end_ms > ?1 AND id != ?3`)
+    .bind(fromMs, toMs, exceptId)
+    .all<{ start_ms: number; end_ms: number }>()
+  return results
+}
+
+export async function forClient(db: D1Database, clientId: number): Promise<Appointment[]> {
+  const { results } = await db
+    .prepare('SELECT * FROM appointments WHERE client_id = ? ORDER BY start_ms DESC')
+    .bind(clientId)
+    .all<Appointment>()
+  return results
+}
+
+export function canClientChange(startMs: number, now: number): boolean {
+  return startMs - now > 24 * 60 * MINUTE
+}
