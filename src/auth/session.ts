@@ -4,7 +4,9 @@ import { normalizeEmail } from '../db/clients'
 import type { App, Env, User } from '../env'
 import { hmac } from './hash'
 
-const DAYS = 30
+// A lost phone with a management session would expose every client, so that one is shorter.
+const CLIENT_DAYS = 365
+const ADMIN_DAYS = 30
 const COOKIE = { httpOnly: true, secure: true, sameSite: 'Lax', path: '/' } as const
 
 export const isAdminEmail = (env: Env, email: string) =>
@@ -14,10 +16,11 @@ export const adminEmails = (env: Env) => (env.ADMIN_EMAILS ?? '').split(',').map
 
 export async function startSession(c: Context<App>, email: string): Promise<void> {
   const token = crypto.randomUUID() + crypto.randomUUID()
+  const days = isAdminEmail(c.env, email) ? ADMIN_DAYS : CLIENT_DAYS
   await c.env.DB.prepare('INSERT INTO sessions (token_hash, email, expires_ms) VALUES (?, ?, ?)')
-    .bind(await hmac(c.env.SESSION_SECRET, `session:${token}`), normalizeEmail(email), Date.now() + DAYS * 86_400_000)
+    .bind(await hmac(c.env.SESSION_SECRET, `session:${token}`), normalizeEmail(email), Date.now() + days * 86_400_000)
     .run()
-  setCookie(c, 'sid', token, { ...COOKIE, maxAge: DAYS * 86_400 })
+  setCookie(c, 'sid', token, { ...COOKIE, maxAge: days * 86_400 })
 }
 
 export async function endSession(c: Context<App>): Promise<void> {

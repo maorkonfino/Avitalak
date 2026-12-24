@@ -88,6 +88,10 @@ describe('access control', () => {
     expect(cookie).toMatch(/SameSite=Lax/)
     expect((await probe.request('/secret', { headers: { cookie } }, env)).status).toBe(200)
   })
+  it('keeps a client signed in for a year and the owner for 30 days', async () => {
+    expect(await cookieFor('client@x.com')).toContain(`Max-Age=${365 * 86_400}`)
+    expect(await cookieFor('owner@example.com')).toContain(`Max-Age=${30 * 86_400}`)
+  })
   it('rejects a cookie that was never issued', async () => {
     const res = await probe.request('/secret', { headers: { cookie: 'sid=made-up' } }, env)
     expect(res.status).toBe(302)
