@@ -5,6 +5,7 @@ CREATE TABLE clients (
   email TEXT UNIQUE,
   notes TEXT NOT NULL DEFAULT '',
   marketing_opt_in INTEGER NOT NULL DEFAULT 0,
+  unsub_token TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
   created_at INTEGER NOT NULL
 );
 CREATE TABLE treatments (
