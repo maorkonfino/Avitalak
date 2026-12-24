@@ -1,112 +1,50 @@
-# Avital Ak — אביטל אברמוב קונפינו
+# Avital clinic site
 
-אתר קביעת תורים ופאנל ניהול לקליניקה של אביטל.  
-**Stack:** Next.js 15 · Prisma · PostgreSQL (Supabase) · NextAuth · Tailwind CSS · Vercel
+Booking and management for `avitalak.co.il`, running on Cloudflare's free plan
+(Workers and D1), with email through Resend.
 
----
-
-## הרצה מקומית (Local Setup)
-
-### 1. התקנת תלויות
+## Run locally
 
 ```bash
-cd Avitalak
 npm install
+cp .dev.vars.example .dev.vars   # put your own address in ADMIN_EMAILS
+npm run dev                      # http://localhost:8787
 ```
 
-### 2. הגדרת מסד הנתונים — Supabase (חינמי)
-
-1. צרי חשבון חינמי ב-[supabase.com](https://supabase.com)
-2. צרי **New Project**
-3. לכי ל-**Settings → Database → Connection string**
-4. העתיקי את **Transaction pooler** URI → זה יהיה `DATABASE_URL`
-5. העתיקי את **Direct connection** URI → זה יהיה `DIRECT_URL`
-
-### 3. יצירת קובץ `.env`
+Without `RESEND_API_KEY` no email is sent: sign-in codes appear in the terminal.
 
 ```bash
-cp .env.example .env
-# ערכי את הערכים עם הנתונים מ-Supabase
+npm test
+npm run typecheck
 ```
 
-```env
-DATABASE_URL="postgresql://postgres.[ref]:[pass]@...pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1"
-DIRECT_URL="postgresql://postgres.[ref]:[pass]@...supabase.com:5432/postgres"
-NEXTAUTH_URL="http://localhost:3000"
-NEXTAUTH_SECRET="הפיקי עם: openssl rand -base64 32"
-```
+## Put it online
 
-### 4. יצירת הטבלאות + מילוי נתוני ברירת מחדל
+1. `npx wrangler login`
+2. `npx wrangler d1 create avitalak`, then paste the printed id into `database_id` in `wrangler.jsonc`.
+3. Secrets:
+   ```bash
+   openssl rand -hex 32 | npx wrangler secret put SESSION_SECRET
+   npx wrangler secret put ADMIN_EMAILS      # who may manage the site, comma separated
+   npx wrangler secret put RESEND_API_KEY
+   ```
+4. Set `SITE_URL` in `wrangler.jsonc` to the address the site will have (first the `workers.dev` one).
+5. `npm run deploy`
 
-```bash
-npx prisma db push        # יוצר את הטבלאות
-npm run db:seed           # ממלא שירותים + משתמשת מנהלת
-```
+Email to clients only works after `avitalak.co.il` is verified in Resend (it asks for DNS records).
+Until then Resend delivers only to your own Resend account address.
 
-### 5. הרצה
+## Moving from Wix
 
-```bash
-npm run dev
-# → http://localhost:3000
-```
+1. Try everything on the `workers.dev` address while Wix stays live.
+2. In management, set the real opening hours.
+3. Export contacts from Wix (CSV) and import them under לקוחות.
+4. Enter the upcoming Wix appointments by hand under יומן.
+5. In Cloudflare add the domain; at LiveDNS change the name servers to the two Cloudflare gives you.
+6. Attach `avitalak.co.il` to the Worker (Settings, Domains), update `SITE_URL`, deploy again.
+7. Check a booking end to end, then cancel Wix.
 
-**כניסת מנהלת:**  
-Email: `admin@avitalak.co.il`  
-Password: `admin123` ← שניי מיד אחרי ההתקנה!
+## Limits of the free plan
 
----
-
-## פריסה (Deployment) — Vercel + Supabase
-
-### Supabase (מסד נתונים)
-אותם שלבים כמו בסעיף Local — השתמשי באותו project.
-
-### Vercel (אחסון)
-1. הקוד כבר ב-GitHub: `github.com/maorkonfino/Avitalak`
-2. היכנסי ל-[vercel.com](https://vercel.com) והתחברי עם GitHub
-3. לחצי **New Project** ובחרי `Avitalak`
-4. הוסיפי Environment Variables:
-   - `DATABASE_URL` — Transaction pooler URL מ-Supabase
-   - `DIRECT_URL` — Direct connection URL מ-Supabase
-   - `NEXTAUTH_URL` — הדומיין שלך (`https://avitalak.vercel.app` או הדומיין שלך)
-   - `NEXTAUTH_SECRET` — מחרוזת רנדומלית
-5. לחצי **Deploy** ✓
-
-### דומיין מותאם אישית
-לאחר הפריסה, הגדירי `avitalak.co.il` ב-Vercel:  
-**Settings → Domains → Add domain**
-
----
-
-## מבנה הפרויקט
-
-```
-app/
-  page.tsx              ← דף הבית
-  admin/
-    page.tsx            ← פאנל ניהול ראשי (עם סטטיסטיקות)
-    appointments/       ← ניהול תורים (אישור / ביטול / השלמה)
-    calendar/           ← לוח שנה drag-and-drop
-    services/           ← ניהול שירותים ומחירים
-    users/              ← ניהול לקוחות
-    waitlist/           ← רשימת המתנה
-    settings/           ← תבניות אימייל
-  dashboard/
-    book/               ← קביעת תור (לקוחות)
-    appointments/       ← התורים שלי
-    profile/            ← פרופיל אישי
-  courses/              ← דף קורסים
-  api/                  ← API routes
-prisma/
-  schema.prisma         ← מודל מסד הנתונים
-  seed.ts               ← 31 שירותים מהאתר הנוכחי
-```
-
----
-
-## ניהול שירותים
-
-כל השירותים מנוהלים דרך **פאנל ניהול → ניהול שירותים**:
-- הוספה / עריכה / מחיקה
-- הפעלה / השבתה
-- ימים וזמנים זמינים לכל שירות
+100 emails a day, 3,000 a month. Messages to everyone stop at 70 a day and continue the next day.
+Download a backup now and then from הגדרות: the database keeps only 7 days of history.

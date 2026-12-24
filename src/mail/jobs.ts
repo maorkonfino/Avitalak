@@ -1,11 +1,11 @@
 import type { Context } from 'hono'
 import { adminEmails } from '../auth/session'
-import { getAppointment } from '../db/appointments'
+import { between, getAppointment } from '../db/appointments'
 import { openSlots } from '../db/open'
 import { getTreatment } from '../db/treatments'
 import type { App, Env } from '../env'
 import { price } from '../lib/text'
-import { formatHe, toLocal } from '../lib/time'
+import { addDays, formatHe, toLocal, toUtc } from '../lib/time'
 import { enqueue, flush, type Mail } from './outbox'
 import { fill, getTemplate, render } from './templates'
 
@@ -70,4 +70,47 @@ export function sendSoon(c: Context<App>): void {
   } catch {
     // No execution context (tests): the cron picks the queue up.
   }
+}
+
+const REMINDER_FROM = 10 * 60 // local time
+
+/** Safe to run repeatedly: the dedupe key holds one reminder per appointment time. */
+export async function queueReminders(env: Env, now: number): Promise<void> {
+  const local = toLocal(now)
+  if (local.minutes < REMINDER_FROM) return
+  const tomorrow = addDays(local.date, 1)
+  const from = toUtc(tomorrow, 0)
+  const to = toUtc(addDays(tomorrow, 1), 0)
+  const due = (await between(env.DB, from, to)).filter((a) => a.status === 'booked' && a.client_email && a.start_ms >= from)
+  if (!due.length) return
+  const template = await getTemplate(env.DB, 'reminder')
+  await enqueue(
+    env.DB,
+    due.map((a) => {
+      const vars = {
+        name: a.client_name,
+        treatment: a.treatment_name,
+        when: formatHe(a.start_ms),
+        price: price(a.price_ils),
+        link: `${env.SITE_URL}/account`,
+      }
+      return {
+        to: a.client_email!,
+        priority: 1,
+        dedupeKey: `reminder:${a.id}:${a.start_ms}`,
+        subject: fill(template.subject, vars),
+        body: fill(template.body, vars),
+      }
+    }),
+  )
+}
+
+export async function cleanUp(env: Env, now: number): Promise<void> {
+  const day = 86_400_000
+  await env.DB.batch([
+    // Codes are kept a day because the sending limits count them.
+    env.DB.prepare('DELETE FROM codes WHERE created_ms < ?').bind(now - day),
+    env.DB.prepare('DELETE FROM sessions WHERE expires_ms < ?').bind(now),
+    env.DB.prepare(`DELETE FROM outbox WHERE status != 'queued' AND created_ms < ?`).bind(now - 30 * day),
+  ])
 }
