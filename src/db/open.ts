@@ -34,6 +34,20 @@ export async function openSlots(
   return result
 }
 
+/** Which of these treatments have any free time on `date`; four queries however many are asked about. */
+export async function openSlotsFor(db: D1Database, treatments: Treatment[], date: string, now: number): Promise<Set<number>> {
+  const settings = await getSettings(db)
+  const { weekly, overrides } = await getHours(db, date, date)
+  const busy = await busyBetween(db, toUtc(date, 0) - 86_400_000, toUtc(date, 0) + 2 * 86_400_000)
+  const fits = new Set<number>()
+  for (const t of new Map(treatments.map((t) => [t.id, t])).values()) {
+    const treatmentDays = t.days ? t.days.split(',').map(Number) : null
+    const slots = slotsFor({ date, durationMin: t.duration_min, treatmentDays, weekly, overrides, busy, settings, now })
+    if (slots.length) fits.add(t.id)
+  }
+  return fits
+}
+
 export async function isOpen(db: D1Database, treatment: Treatment, startMs: number, now: number, exceptId?: number) {
   if (!Number.isSafeInteger(startMs) || Math.abs(startMs - now) > 400 * 86_400_000) return false
   const { date } = toLocal(startMs)

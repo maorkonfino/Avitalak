@@ -1,11 +1,12 @@
 import type { Env } from '../env'
-import { send } from './resend'
+import { RetryLater, send } from './resend'
 
 /** 0 = sign-in codes, 1 = appointment mail, 2 = messages to many clients. */
 export type Mail = { to: string; subject: string; body: string; priority: 0 | 1 | 2; dedupeKey?: string }
 
 const DAILY_LIMIT = 100
-const BULK_LIMIT = 70 // the rest of the day is reserved for codes and appointments
+const BULK_LIMIT = 40 // the rest of the day is reserved for codes and appointments
+const PAUSE_MS = 120 // Resend accepts about 10 requests a second
 const PER_RUN = 20 // stays inside the free plan's per-invocation limits
 const STUCK_MS = 10 * 60_000
 
@@ -45,13 +46,22 @@ export async function flush(env: Env, now: number): Promise<number> {
 
   results.sort((a, b) => a.priority - b.priority || a.id - b.id)
   let sent = 0
-  for (const row of results) {
+  for (const [i, row] of results.entries()) {
     try {
+      // Waiting costs no CPU time.
+      if (i > 0 && env.RESEND_API_KEY) await new Promise((done) => setTimeout(done, PAUSE_MS))
       await send(env, { to: row.to_email, subject: row.subject, body: row.body })
       await env.DB.prepare(`UPDATE outbox SET status = 'sent', sent_ms = ?, error = NULL,
         body = CASE WHEN priority = 0 THEN '' ELSE body END, subject = CASE WHEN priority = 0 THEN '' ELSE subject END WHERE id = ?`).bind(now, row.id).run()
       sent++
     } catch (e) {
+      if (e instanceof RetryLater) {
+        // Put this and the rest back without using up an attempt; the next run tries again.
+        await env.DB.prepare(`UPDATE outbox SET status = 'queued', error = ?2 WHERE id IN (SELECT value FROM json_each(?1))`)
+          .bind(JSON.stringify(results.slice(i).map((r) => r.id)), String(e))
+          .run()
+        break
+      }
       await env.DB.prepare(
         `UPDATE outbox SET attempts = attempts + 1, error = ?, status = CASE WHEN attempts >= 2 THEN 'failed' ELSE 'queued' END WHERE id = ?`,
       )

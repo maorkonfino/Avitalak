@@ -44,8 +44,8 @@ describe('email queue', () => {
     expect(await flush(mailEnv(), NOW)).toBe(0)
     expect(await flush(mailEnv(), NOW + 86_400_000)).toBe(1)
   })
-  it('keeps room for codes and appointments once 70 have gone', async () => {
-    await alreadySent(70)
+  it('keeps room for codes and appointments once 40 have gone', async () => {
+    await alreadySent(40)
     await enqueue(env.DB, [mail('bulk@x.com', 2), mail('appt@x.com', 1)])
     await flush(mailEnv(), NOW)
     expect(sentTo).toEqual(['appt@x.com'])

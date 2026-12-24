@@ -10,7 +10,7 @@ import { getTreatment } from '../db/treatments'
 import type { App } from '../env'
 import { CONTACT, price, waLink } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
-import { notify, onFreed, sendSoon } from '../mail/jobs'
+import { notify, onFreed, sendSoon, tooManyChanges } from '../mail/jobs'
 import { clientIp, localPath, readForm, validEmail } from './forms'
 import { Layout } from './layout'
 import { CodeForm, SlotPicker } from './parts'
@@ -188,6 +188,9 @@ account.post('/account/:id/move', requireUser, async (c) => {
   if (!a) return c.notFound()
   const now = Date.now()
   if (!canClientChange(a.start_ms, now)) return accountPage(c, { error: TOO_LATE, status: 400 })
+  if (await tooManyChanges(c.env.DB, c.get('user')!.email)) {
+    return accountPage(c, { error: `יש הרבה שינויים היום. צרי קשר: ${CONTACT.phone}`, status: 400 })
+  }
   const f = await readForm(c)
   const start = Number(f('start'))
   const t = (await getTreatment(c.env.DB, a.treatment_id))!

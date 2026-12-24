@@ -8,5 +8,5 @@
     { "binding": "DB", "database_name": "avitalak", "database_id": "9f7ab4eb-e64b-41ed-a0fd-59bbc9c2f99c", "migrations_dir": "migrations" }
   ],
   "triggers": { "crons": ["*/5 * * * *"] },
-  "vars": { "SITE_URL": "http://localhost:8787", "MAIL_FROM": "Avital <noreply@avitalak.co.il>" }
+  "vars": { "SITE_URL": "http://localhost:8787", "MAIL_FROM": "Avital <onboarding@resend.dev>" }
 }

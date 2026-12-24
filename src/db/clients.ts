@@ -21,14 +21,16 @@ export function getClientByEmail(db: D1Database, email: string): Promise<Client 
 export async function upsertClientByEmail(
   db: D1Database,
   c: { email: string; name: string; phone: string; optIn?: boolean },
+  /** Only when the person saw their current choice, so an empty box means "no". */
+  replaceConsent = false,
 ): Promise<Client> {
   const row = await db
     .prepare(
       `INSERT INTO clients (email, name, phone, marketing_opt_in, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
-       ON CONFLICT (email) DO UPDATE SET name = ?2, phone = ?3, marketing_opt_in = max(marketing_opt_in, ?4)
+       ON CONFLICT (email) DO UPDATE SET name = ?2, phone = ?3, marketing_opt_in = CASE WHEN ?6 = 1 THEN ?4 ELSE max(marketing_opt_in, ?4) END
        RETURNING *`,
     )
-    .bind(normalizeEmail(c.email), c.name.trim(), c.phone.trim(), c.optIn ? 1 : 0, Date.now())
+    .bind(normalizeEmail(c.email), c.name.trim(), c.phone.trim(), c.optIn ? 1 : 0, Date.now(), replaceConsent ? 1 : 0)
     .first<Client>()
   return row!
 }

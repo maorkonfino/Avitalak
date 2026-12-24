@@ -27,9 +27,9 @@ const SELECT = `SELECT a.*, c.name AS client_name, c.phone AS client_phone, c.em
  */
 export async function book(
   db: D1Database,
-  input: { clientId: number; treatment: Treatment; startMs: number; gapMin: number },
+  input: { clientId: number; treatment: Treatment; startMs: number; gapMin: number; maxUpcoming?: number },
 ): Promise<number | null> {
-  const { clientId, treatment: t, startMs, gapMin } = input
+  const { clientId, treatment: t, startMs, gapMin, maxUpcoming = 0 } = input
   const end = startMs + t.duration_min * MINUTE
   const gap = gapMin * MINUTE
   const row = await db
@@ -37,9 +37,10 @@ export async function book(
       `INSERT INTO appointments (client_id, treatment_id, treatment_name, price_ils, start_ms, end_ms, created_at, updated_at)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7
        WHERE NOT EXISTS (SELECT 1 FROM appointments WHERE status = 'booked' AND start_ms < ?6 + ?8 AND end_ms + ?8 > ?5)
+         AND (?9 = 0 OR (SELECT count(*) FROM appointments WHERE client_id = ?1 AND status = 'booked' AND start_ms > ?7) < ?9)
        RETURNING id`,
     )
-    .bind(clientId, t.id, t.name, t.price_ils, startMs, end, Date.now(), gap)
+    .bind(clientId, t.id, t.name, t.price_ils, startMs, end, Date.now(), gap, maxUpcoming)
     .first<{ id: number }>()
   return row?.id ?? null
 }
@@ -60,6 +61,20 @@ export async function move(db: D1Database, id: number, startMs: number, gapMin: 
 
 export async function setStatus(db: D1Database, id: number, status: Status): Promise<void> {
   await db.prepare('UPDATE appointments SET status = ?, updated_at = ? WHERE id = ?').bind(status, Date.now(), id).run()
+}
+
+/** Undoes "done" or "no-show", unless someone else has the time by now. */
+export async function reopen(db: D1Database, id: number): Promise<boolean> {
+  const { meta } = await db
+    .prepare(
+      `UPDATE appointments SET status = 'booked', updated_at = ?2
+       WHERE id = ?1 AND status IN ('done', 'no_show') AND NOT EXISTS (
+         SELECT 1 FROM appointments o WHERE o.id != ?1 AND o.status = 'booked'
+           AND o.start_ms < appointments.end_ms AND o.end_ms > appointments.start_ms)`,
+    )
+    .bind(id, Date.now())
+    .run()
+  return meta.changes > 0
 }
 
 export function getAppointment(db: D1Database, id: number): Promise<AppointmentWithClient | null> {

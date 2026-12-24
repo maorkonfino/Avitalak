@@ -1,3 +1,4 @@
 # Copy to .dev.vars for local work. Never commit .dev.vars.
 SESSION_SECRET=any-long-random-text
 ADMIN_EMAILS=you@example.com
+SITE_URL=http://localhost:8787

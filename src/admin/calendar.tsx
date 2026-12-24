@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono'
-import { between, book, getAppointment, move, setStatus, type AppointmentWithClient } from '../db/appointments'
+import { between, book, getAppointment, move, reopen, setStatus, type AppointmentWithClient } from '../db/appointments'
 import { createClient, getClientByEmail, normalizeEmail, type Client } from '../db/clients'
 import { openSlots } from '../db/open'
 import { getSettings } from '../db/schedule'
@@ -137,6 +137,9 @@ calendar.post('/admin/appointments', async (c) => {
   return c.redirect(`/admin?date=${q.date}`)
 })
 
+// Before it starts, marking attendance would free the time for someone else by mistake.
+const started = (a: { start_ms: number }) => a.start_ms <= Date.now()
+
 async function detail(c: Context<App>, error?: string, status: 200 | 409 = 200) {
   const a = await getAppointment(c.env.DB, Number(c.req.param('id')))
   if (!a) return c.notFound()
@@ -159,8 +162,9 @@ async function detail(c: Context<App>, error?: string, status: 200 | 409 = 200) 
         {a.status !== 'cancelled' && (
           <>
             <div class="row">
-              {a.status !== 'done' && act('done', 'בוצע')}
-              {a.status !== 'no_show' && act('no_show', 'לא הגיעה')}
+              {started(a) && a.status !== 'done' && act('done', 'בוצע')}
+              {started(a) && a.status !== 'no_show' && act('no_show', 'לא הגיעה')}
+              {a.status !== 'booked' && act('booked', 'ביטול הסימון')}
               {a.status === 'booked' && (
                 <details>
                   <summary class="button ghost">ביטול התור</summary>
@@ -206,14 +210,15 @@ calendar.post('/admin/appointments/:id/status', async (c) => {
   if (!a) return c.notFound()
   const next = (await readForm(c))('status')
   // A cancelled appointment stays cancelled: its time may already belong to someone else.
-  const allowed = a.status === 'booked' ? ['done', 'no_show', 'cancelled'] : a.status === 'cancelled' ? [] : ['done', 'no_show']
-  if (allowed.includes(next)) {
-    await setStatus(c.env.DB, a.id, next as 'done' | 'no_show' | 'cancelled')
-    if (next === 'cancelled') {
-      await notify(c.env, 'cancelled', a.id, false)
-      await onFreed(c.env, a.start_ms)
-      sendSoon(c)
-    }
+  if (a.status === 'booked' && next === 'cancelled') {
+    await setStatus(c.env.DB, a.id, 'cancelled')
+    await notify(c.env, 'cancelled', a.id, false)
+    await onFreed(c.env, a.start_ms)
+    sendSoon(c)
+  } else if (a.status !== 'cancelled' && (next === 'done' || next === 'no_show') && started(a)) {
+    await setStatus(c.env.DB, a.id, next)
+  } else if (next === 'booked' && a.status !== 'booked' && a.status !== 'cancelled') {
+    if (!(await reopen(c.env.DB, a.id))) return detail(c, TAKEN, 409)
   }
   return c.redirect(`/admin/appointments/${a.id}`)
 })

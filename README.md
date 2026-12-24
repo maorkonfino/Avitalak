@@ -31,8 +31,12 @@ npm run typecheck
 4. Set `SITE_URL` in `wrangler.jsonc` to the address the site will have (first the `workers.dev` one).
 5. `npm run deploy`
 
-Email to clients only works after `avitalak.co.il` is verified in Resend (it asks for DNS records).
-Until then Resend delivers only to your own Resend account address.
+Email: `MAIL_FROM` in `wrangler.jsonc` starts as `onboarding@resend.dev`, which Resend delivers only to
+your own Resend account address. To write to clients, verify `avitalak.co.il` in Resend (add its DNS
+records where the domain's DNS is today, and again in Cloudflare after moving the name servers), then
+change `MAIL_FROM` to `Avital <noreply@avitalak.co.il>`.
+
+If `wrangler d1 create` offers to edit the config, answer no and paste the id yourself.
 
 ## Moving from Wix
 
@@ -41,10 +45,10 @@ Until then Resend delivers only to your own Resend account address.
 3. Export contacts from Wix (CSV) and import them under לקוחות.
 4. Enter the upcoming Wix appointments by hand under יומן.
 5. In Cloudflare add the domain; at LiveDNS change the name servers to the two Cloudflare gives you.
-6. Attach `avitalak.co.il` to the Worker (Settings, Domains), update `SITE_URL`, deploy again.
+6. Attach `avitalak.co.il` and `www.avitalak.co.il` to the Worker (Settings, Domains), update `SITE_URL`, deploy again.
 7. Check a booking end to end, then cancel Wix.
 
 ## Limits of the free plan
 
-100 emails a day, 3,000 a month. Messages to everyone stop at 70 a day and continue the next day.
+100 emails a day, 3,000 a month. Messages to everyone stop at 40 a day and continue the next day.
 Download a backup now and then from הגדרות: the database keeps only 7 days of history.

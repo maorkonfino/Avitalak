@@ -31,7 +31,7 @@ async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}
         <form method="post" action="/admin/messages">
           <input type="hidden" name="to" value={client ? String(client.id) : 'all'} />
           <p>אל: <strong>{client ? client.name : `כל מי שאישרה מבצעים (${stats.subscribers})`}</strong></p>
-          {!client && <p class="muted">לשליחה ללקוחה אחת, היכנסי לכרטיס שלה. מעל 70 הודעות ביום, השאר יישלחו למחרת.</p>}
+          {!client && <p class="muted">לשליחה ללקוחה אחת, היכנסי לכרטיס שלה. מעל 40 הודעות ביום, השאר יישלחו למחרת.</p>}
           <label>נושא<input name="subject" required maxlength={150} /></label>
           <label>תוכן ({'{{name}}'} יוחלף בשם)<textarea name="body" required maxlength={4000}></textarea></label>
           <button>שליחה</button>

@@ -65,8 +65,9 @@ describe('calendar', () => {
     expect((await all())[0]!.status).toBe('cancelled')
     expect((await mails(`to_email = 'noa@x.com'`))).toHaveLength(3)
   })
-  it('marks a no-show', async () => {
+  it('marks a no-show once the time has come', async () => {
     await add('10:00')
+    await env.DB.prepare('UPDATE appointments SET start_ms = ?1, end_ms = ?1 + 1800000').bind(Date.now() - 3_600_000).run()
     const id = (await all())[0]!.id
     await post(`/admin/appointments/${id}/status`, { status: 'no_show' }, owner)
     expect((await all())[0]!.status).toBe('no_show')

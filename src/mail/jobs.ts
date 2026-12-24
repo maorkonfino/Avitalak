@@ -1,8 +1,8 @@
 import type { Context } from 'hono'
 import { adminEmails } from '../auth/session'
 import { between, getAppointment } from '../db/appointments'
-import { openSlots } from '../db/open'
-import { getTreatment } from '../db/treatments'
+import { openSlotsFor } from '../db/open'
+import type { Treatment } from '../db/treatments'
 import type { App, Env } from '../env'
 import { price } from '../lib/text'
 import { addDays, formatHe, toLocal, toUtc } from '../lib/time'
@@ -32,35 +32,49 @@ export async function notify(env: Env, kind: keyof typeof EVENTS, apptId: number
   await enqueue(env.DB, mails)
 }
 
-/** Tells everyone waiting for that date, if their treatment now fits somewhere in it. */
+/**
+ * Tells everyone waiting for that date, if their treatment now fits somewhere in it.
+ * The number of queries does not grow with the waiting list (the free plan allows 50 a request).
+ */
 export async function onFreed(env: Env, startMs: number): Promise<void> {
   const now = Date.now()
   if (startMs <= now) return
   const { date } = toLocal(startMs)
   const { results } = await env.DB.prepare(
-    `SELECT w.id, w.treatment_id, c.name, c.email FROM waitlist w JOIN clients c ON c.id = w.client_id
-     WHERE w.date = ? AND c.email IS NOT NULL ORDER BY w.id LIMIT 80`,
+    `SELECT w.client_id, c.name AS client_name, c.email, t.* FROM waitlist w
+     JOIN clients c ON c.id = w.client_id JOIN treatments t ON t.id = w.treatment_id
+     WHERE w.date = ? AND c.email IS NOT NULL AND t.active = 1 ORDER BY w.id LIMIT 80`,
   )
     .bind(date)
-    .all<{ id: number; treatment_id: number; name: string; email: string }>()
+    .all<Treatment & { client_id: number; client_name: string; email: string }>()
   if (!results.length) return
 
+  const fits = await openSlotsFor(env.DB, results, date, now)
   const template = await getTemplate(env.DB, 'freed')
-  const mails: Mail[] = []
-  for (const treatmentId of new Set(results.map((r) => r.treatment_id))) {
-    const treatment = await getTreatment(env.DB, treatmentId)
-    if (!treatment?.active || !(await openSlots(env.DB, treatment, date, date, now)).has(date)) continue
-    for (const w of results.filter((r) => r.treatment_id === treatmentId)) {
-      const vars = {
-        name: w.name,
-        treatment: treatment.name,
-        when: formatHe(startMs),
-        link: `${env.SITE_URL}/book/${treatmentId}?date=${date}`,
-      }
-      mails.push({ to: w.email, priority: 1, dedupeKey: `freed:${w.id}:${startMs}`, subject: fill(template.subject, vars), body: fill(template.body, vars) })
-    }
+  const mails = new Map<number, Mail>()
+  for (const w of results) {
+    if (!fits.has(w.id) || mails.has(w.client_id)) continue
+    const vars = { name: w.client_name, treatment: w.name, when: formatHe(startMs), link: `${env.SITE_URL}/book/${w.id}?date=${date}` }
+    mails.set(w.client_id, {
+      to: w.email,
+      priority: 1,
+      dedupeKey: `freed:${w.client_id}:${startMs}`,
+      subject: fill(template.subject, vars),
+      body: fill(template.body, vars),
+    })
   }
-  await enqueue(env.DB, mails)
+  await enqueue(env.DB, [...mails.values()])
+}
+
+const CHANGES_PER_DAY = 10
+
+/** Stops one address from using up the day's email by booking and cancelling over and over. */
+export async function tooManyChanges(db: D1Database, email: string): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT count(*) AS n FROM outbox WHERE to_email = ? AND priority = 1 AND created_ms > ?')
+    .bind(email, Date.now() - 86_400_000)
+    .first<{ n: number }>()
+  return row!.n >= CHANGES_PER_DAY
 }
 
 /** Sends what is queued after the response, without making the visitor wait. */

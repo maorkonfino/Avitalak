@@ -30,7 +30,7 @@ export function parseClientsCsv(text: string): ImportedClient[] {
   const [header, ...data] = rows(text.replace(/^\uFEFF/, ''))
   if (!header) return []
   const names = header.map((h) => h.trim().toLowerCase())
-  const column = (...wanted: string[]) => names.findIndex((n) => wanted.some((w) => n === w || n.startsWith(`${w} `)))
+  const column = (...wanted: string[]) => names.findIndex((n) => wanted.some((w) => n === w || n.replace(/ \d+$/, '') === w))
   const first = column('first name', 'שם פרטי')
   const last = column('last name', 'שם משפחה')
   const full = column('name', 'full name', 'שם', 'שם מלא')

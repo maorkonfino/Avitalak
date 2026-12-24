@@ -10,7 +10,7 @@ import { getTreatment, type Treatment } from '../db/treatments'
 import type { App } from '../env'
 import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
-import { notify, sendSoon } from '../mail/jobs'
+import { notify, sendSoon, tooManyChanges } from '../mail/jobs'
 import { clientIp, localPath, readForm, validDate, validEmail, validName, validPhone } from './forms'
 import { Layout } from './layout'
 import { CodeForm, SlotPicker } from './parts'
@@ -18,6 +18,10 @@ import { CodeForm, SlotPicker } from './parts'
 export const booking = new Hono<App>()
 
 const TAKEN = 'השעה הזו כבר לא פנויה. בחרי שעה אחרת.'
+const MAX_UPCOMING = 4
+const MAX_WAITING = 5
+const BUSY_DAY = `יש הרבה שינויים היום. לקביעה נוספת צרי קשר: ${CONTACT.phone}`
+const TOO_MANY = `יש לך כבר ${MAX_UPCOMING} תורים קרובים. לתור נוסף צרי קשר: ${CONTACT.phone}`
 
 async function findTreatment(c: Context<App>): Promise<Treatment | null> {
   const t = await getTreatment(c.env.DB, Number(c.req.param('id')))
@@ -130,11 +134,15 @@ const carried = (d: Details) => ({
 })
 
 async function complete(c: Context<App>, t: Treatment, d: Details) {
-  const client = await upsertClientByEmail(c.env.DB, d)
+  const client = await upsertClientByEmail(c.env.DB, d, !!c.get('user'))
+  if (await tooManyChanges(c.env.DB, d.email)) return picker(c, t, { error: BUSY_DAY })
   if (!(await isOpen(c.env.DB, t, d.start, Date.now()))) return picker(c, t, { error: TAKEN, date: toLocal(d.start).date })
   const { gapMin } = await getSettings(c.env.DB)
-  const id = await book(c.env.DB, { clientId: client.id, treatment: t, startMs: d.start, gapMin })
-  if (!id) return picker(c, t, { error: TAKEN, date: toLocal(d.start).date })
+  const id = await book(c.env.DB, { clientId: client.id, treatment: t, startMs: d.start, gapMin, maxUpcoming: MAX_UPCOMING })
+  if (!id) {
+    const free = await isOpen(c.env.DB, t, d.start, Date.now())
+    return picker(c, t, { error: free ? TOO_MANY : TAKEN, date: toLocal(d.start).date })
+  }
   await c.env.DB.prepare('DELETE FROM waitlist WHERE client_id = ? AND treatment_id = ? AND date = ?')
     .bind(client.id, t.id, toLocal(d.start).date)
     .run()
@@ -200,8 +208,17 @@ booking.post('/waitlist', requireUser, async (c) => {
     if (!validName(f('name')) || !validPhone(f('phone'))) return picker(c, t, { error: 'חסרים שם או טלפון.' })
     client = await upsertClientByEmail(c.env.DB, { email: user.email, name: f('name'), phone: f('phone') })
   }
-  await c.env.DB.prepare('INSERT OR IGNORE INTO waitlist (client_id, treatment_id, date, created_at) VALUES (?, ?, ?, ?)')
-    .bind(client.id, t.id, date, Date.now())
+  const added = await c.env.DB.prepare(
+    `INSERT OR IGNORE INTO waitlist (client_id, treatment_id, date, created_at)
+     SELECT ?1, ?2, ?3, ?4 WHERE (SELECT count(*) FROM waitlist WHERE client_id = ?1 AND date >= ?5) < ?6`,
+  )
+    .bind(client.id, t.id, date, Date.now(), today, MAX_WAITING)
     .run()
+  if (!added.meta.changes) {
+    const already = await c.env.DB.prepare('SELECT 1 AS x FROM waitlist WHERE client_id = ? AND treatment_id = ? AND date = ?')
+      .bind(client.id, t.id, date)
+      .first()
+    if (!already) return picker(c, t, { error: `אפשר להמתין ל-${MAX_WAITING} מועדים לכל היותר.` })
+  }
   return c.redirect(localPath(`/book/${t.id}?waiting=1`))
 })
