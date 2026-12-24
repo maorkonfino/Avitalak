@@ -1,0 +1,129 @@
+import { Hono, type Context } from 'hono'
+import { between } from '../db/appointments'
+import { getHours } from '../db/schedule'
+import type { App } from '../env'
+import { formatHe, addDays, toLocal, toUtc } from '../lib/time'
+import { readForm, validDate } from '../pages/forms'
+import { AdminLayout, shortDate, toClock, toMinutes } from './layout'
+
+export const hoursAdmin = new Hono<App>()
+
+const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
+const MAX_RANGE = 90
+
+async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}) {
+  const today = toLocal(Date.now()).date
+  const { weekly, overrides } = await getHours(c.env.DB, today, addDays(today, 400))
+  const from = c.req.query('from') ?? ''
+  const to = c.req.query('to') ?? ''
+  const caught = validDate(from) && validDate(to)
+    ? (await between(c.env.DB, toUtc(from, 0), toUtc(addDays(to, 1), 0))).filter((a) => a.status === 'booked')
+    : []
+  return c.html(
+    <AdminLayout title="שעות" user={c.get('user')} error={opts.error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
+      {caught.length > 0 && (
+        <section class="error">
+          <p>יש תורים בימים שסגרת. הם לא בוטלו אוטומטית:</p>
+          <ul>{caught.map((a) => <li><a href={`/admin/appointments/${a.id}`}>{formatHe(a.start_ms)} · {a.client_name}</a></li>)}</ul>
+        </section>
+      )}
+      <h2>שעות קבועות</h2>
+      <form method="post" action="/admin/hours/weekly">
+        <ul class="list">
+          {WEEKDAYS.map((day, i) => (
+            <li class="fields">
+              <strong>{day}</strong>
+              {(['a', 'b'] as const).map((part, n) => (
+                <>
+                  <label>{n ? 'ואחרי הפסקה, מ-' : 'מ-'}<input type="time" name={`s${i}${part}`} value={weekly[i]?.[n] ? toClock(weekly[i]![n]!.start) : ''} /></label>
+                  <label>עד<input type="time" name={`e${i}${part}`} value={weekly[i]?.[n] ? toClock(weekly[i]![n]!.end) : ''} /></label>
+                </>
+              ))}
+            </li>
+          ))}
+        </ul>
+        <p class="muted">יום בלי שעות הוא יום סגור.</p>
+        <button>שמירת השעות</button>
+      </form>
+      <h2>חופשה או שעות מיוחדות</h2>
+      <form method="post" action="/admin/hours/override" class="fields">
+        <label>מתאריך<input type="date" name="date" min={today} required /></label>
+        <label>עד תאריך (לא חובה)<input type="date" name="to" min={today} /></label>
+        <label>סוג
+          <select name="kind">
+            <option value="closed">סגור</option>
+            <option value="open">פתוח בשעות אחרות</option>
+          </select>
+        </label>
+        <label>משעה<input type="time" name="start" /></label>
+        <label>עד שעה<input type="time" name="end" /></label>
+        <button>הוספה</button>
+      </form>
+      <ul class="list">
+        {overrides.map((o) => (
+          <li class="row">
+            <span>{shortDate(o.date)}: {o.closed ? 'סגור' : `פתוח ${toClock(o.start!)}–${toClock(o.end!)}`}</span>
+            <form method="post" action={`/admin/hours/override/${o.id}/remove`}><button class="ghost">הסרה</button></form>
+          </li>
+        ))}
+      </ul>
+    </AdminLayout>,
+    opts.status ?? 200,
+  )
+}
+
+hoursAdmin.get('/admin/hours', (c) => page(c))
+
+hoursAdmin.post('/admin/hours/weekly', async (c) => {
+  const f = await readForm(c)
+  const rows: { d: number; s: number; e: number }[] = []
+  for (let d = 0; d < 7; d++) {
+    let previousEnd = -1
+    for (const part of ['a', 'b']) {
+      const [from, to] = [f(`s${d}${part}`), f(`e${d}${part}`)]
+      if (!from && !to) continue
+      const s = toMinutes(from)
+      const e = toMinutes(to)
+      if (s === null || e === null || e <= s || s < previousEnd) {
+        return page(c, { error: `בדקי את השעות ביום ${WEEKDAYS[d]}. שום דבר לא נשמר.`, status: 400 })
+      }
+      previousEnd = e
+      rows.push({ d, s, e })
+    }
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare('DELETE FROM weekly_hours'),
+    c.env.DB.prepare(
+      `INSERT INTO weekly_hours (weekday, start_min, end_min) SELECT value ->> 'd', value ->> 's', value ->> 'e' FROM json_each(?)`,
+    ).bind(JSON.stringify(rows)),
+  ])
+  return c.redirect('/admin/hours?saved=1')
+})
+
+hoursAdmin.post('/admin/hours/override', async (c) => {
+  const f = await readForm(c)
+  const date = f('date')
+  const to = f('to') || date
+  const closed = f('kind') !== 'open'
+  const start = toMinutes(f('start'))
+  const end = toMinutes(f('end'))
+  if (!validDate(date) || !validDate(to) || to < date || to > addDays(date, MAX_RANGE)) {
+    return page(c, { error: `בדקי את התאריכים (עד ${MAX_RANGE} ימים).`, status: 400 })
+  }
+  if (!closed && (start === null || end === null || end <= start)) return page(c, { error: 'לשעות מיוחדות צריך שעת התחלה ושעת סיום.', status: 400 })
+  const dates: string[] = []
+  for (let d = date; d <= to; d = addDays(d, 1)) dates.push(d)
+  const json = JSON.stringify(dates)
+  await c.env.DB.batch([
+    // A new entry replaces whatever was set for those days.
+    c.env.DB.prepare('DELETE FROM overrides WHERE date IN (SELECT value FROM json_each(?))').bind(json),
+    c.env.DB.prepare('INSERT INTO overrides (date, closed, start_min, end_min) SELECT value, ?2, ?3, ?4 FROM json_each(?1)')
+      .bind(json, closed ? 1 : 0, closed ? null : start, closed ? null : end),
+  ])
+  return c.redirect(closed ? `/admin/hours?saved=1&from=${date}&to=${to}` : '/admin/hours?saved=1')
+})
+
+hoursAdmin.post('/admin/hours/override/:id/remove', async (c) => {
+  await c.env.DB.prepare('DELETE FROM overrides WHERE id = ?').bind(Number(c.req.param('id'))).run()
+  return c.redirect('/admin/hours')
+})
