@@ -22,4 +22,23 @@
     })
     show()
   }
+
+  // An end date starts from the start date, so its calendar opens there and not on today.
+  for (const start of document.querySelectorAll('input[type=date][name=date]')) {
+    const end = start.form?.querySelector('input[name=to], input[name=dateTo]')
+    if (!end) continue
+    const earliest = end.min
+    let before = start.value
+    const follow = () => {
+      end.min = start.value || earliest
+      // Keeps an end she chose herself; moves one that only copied the old start.
+      if (!end.value || end.value === before || end.value < start.value) {
+        end.value = start.value
+        end.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+      before = start.value
+    }
+    start.addEventListener('input', follow)
+    start.addEventListener('change', follow)
+  }
 })()
