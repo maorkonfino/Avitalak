@@ -223,6 +223,10 @@ clientAdmin.post('/admin/clients/:id/delete', async (c) => {
   const client = await getClient(c.env.DB, id)
   if (!client) return c.notFound()
   await c.env.DB.batch([
+    // Their name and phone have to leave her calendar too.
+    c.env.DB.prepare(
+      'INSERT OR IGNORE INTO calendar_removals SELECT id FROM appointments WHERE client_id = ? AND gcal_ms IS NOT NULL',
+    ).bind(id),
     c.env.DB.prepare('DELETE FROM appointments WHERE client_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM waitlist WHERE client_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM outbox WHERE to_email = ?').bind(client.email ?? ''),

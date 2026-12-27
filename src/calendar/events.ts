@@ -25,29 +25,34 @@ const eventOf = (id: string, a: Row) => ({
   transparency: 'transparent',
 })
 
-async function send(env: Env, token: string, a: Row): Promise<void> {
+function google(env: Env, token: string) {
   const list = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(env.GOOGLE_CALENDAR_ID!)}/events`
-  const id = `avitalak${a.id}`
-  const request = (method: string, url: string, body?: object) =>
-    fetch(url, {
+  const request = (method: string, path = '', body?: object) =>
+    fetch(list + path, {
       method,
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: body && JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     })
-
-  let res: Response
-  if (a.status === 'cancelled') {
-    res = await request('DELETE', `${list}/${id}`)
-    if (res.status === 404 || res.status === 410) {
-      // Gone already, unless it is the calendar that cannot be found.
-      if ((await request('GET', list + '?maxResults=1')).ok) return
-    }
-  } else {
-    res = await request('POST', list, eventOf(id, a))
-    if (res.status === 409) res = await request('PUT', `${list}/${id}`, eventOf(id, a))
+  const check = (res: Response) => {
+    if (!res.ok) throw new Error(`Google ${res.status}`)
   }
-  if (!res.ok) throw new Error(`Google ${res.status}`)
+  const eventId = (appointmentId: number) => `avitalak${appointmentId}`
+
+  return {
+    async remove(appointmentId: number): Promise<void> {
+      const res = await request('DELETE', `/${eventId(appointmentId)}`)
+      // Gone already, unless it is the calendar that cannot be found.
+      if ((res.status === 404 || res.status === 410) && (await request('GET', '?maxResults=1')).ok) return
+      check(res)
+    },
+    async write(a: Row): Promise<void> {
+      const id = eventId(a.id)
+      let res = await request('POST', '', eventOf(id, a))
+      if (res.status === 409) res = await request('PUT', `/${id}`, eventOf(id, a))
+      check(res)
+    },
+  }
 }
 
 /** Sends whatever changed since the last time. What fails stays pending. Never throws. */
@@ -55,27 +60,35 @@ export async function pushEvents(env: Env): Promise<void> {
   if (!calendarConnected(env)) return
   const db = env.DB
   try {
+    // Removals first: a new appointment may have been given the number of a deleted one.
+    const gone = await db.prepare('SELECT appointment_id AS id FROM calendar_removals LIMIT ?').bind(PER_RUN).all<{ id: number }>()
     const { results } = await db
       .prepare(
         `SELECT a.*, c.name AS client_name, c.phone AS client_phone FROM appointments a JOIN clients c ON c.id = a.client_id
          WHERE a.gcal_ms IS NOT a.updated_at AND a.end_ms > ?1 AND NOT (a.status = 'cancelled' AND a.gcal_ms IS NULL)
          ORDER BY a.updated_at LIMIT ?2`,
       )
-      .bind(Date.now() - KEEP, PER_RUN)
+      .bind(Date.now() - KEEP, PER_RUN - gone.results.length)
       .all<Row>()
-    if (!results.length) return
+    if (!gone.results.length && !results.length) return
 
-    const token = await accessToken(env, SCOPE)
+    const calendar = google(env, await accessToken(env, SCOPE))
+    const removed: number[] = []
     const sent: { id: number; at: number }[] = []
     let failure = ''
-    for (const a of results) {
+    const attempt = async (work: Promise<void>, done: () => void) => {
       try {
-        await send(env, token, a)
-        sent.push({ id: a.id, at: a.updated_at })
+        await work
+        done()
       } catch (error) {
         console.error('calendar write failed', error)
         failure = String(error instanceof Error ? error.message : error).slice(0, 200)
       }
+    }
+    for (const { id } of gone.results) await attempt(calendar.remove(id), () => removed.push(id))
+    for (const a of results) {
+      const work = a.status === 'cancelled' ? calendar.remove(a.id) : calendar.write(a)
+      await attempt(work, () => sent.push({ id: a.id, at: a.updated_at }))
     }
     await db.batch([
       db
@@ -83,6 +96,10 @@ export async function pushEvents(env: Env): Promise<void> {
           `UPDATE appointments SET gcal_ms = s.value ->> 'at' FROM json_each(?) s WHERE appointments.id = s.value ->> 'id'`,
         )
         .bind(JSON.stringify(sent)),
+      // A number that was just written again belongs to the new appointment now.
+      db
+        .prepare('DELETE FROM calendar_removals WHERE appointment_id IN (SELECT value FROM json_each(?))')
+        .bind(JSON.stringify([...removed, ...sent.map((s) => s.id)])),
       failure
         ? db.prepare(`INSERT INTO settings (key, value) VALUES ('calendarWriteError', ?1) ON CONFLICT (key) DO UPDATE SET value = ?1`).bind(failure)
         : db.prepare(`DELETE FROM settings WHERE key = 'calendarWriteError'`),

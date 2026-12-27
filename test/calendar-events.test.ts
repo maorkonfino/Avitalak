@@ -5,7 +5,7 @@ import { book, move, setStatus } from '../src/db/appointments'
 import { createClient } from '../src/db/clients'
 import { getTreatment } from '../src/db/treatments'
 import worker from '../src/index'
-import { get, ORIGIN, signIn, wipe } from './helpers'
+import { get, ORIGIN, post, signIn, wipe } from './helpers'
 
 const EVENTS = 'https://www.googleapis.com/calendar/v3/calendars/avital%40example.com/events'
 const HOUR = 3_600_000
@@ -139,6 +139,39 @@ describe('appointments in her Google calendar', () => {
     await pushEvents(env)
     expect(events.has(`avitalak${id}`)).toBe(true)
     expect(await (await get('/admin/settings', owner)).text()).not.toContain('התורים לא נכתבים ליומן')
+  })
+
+  const remove = async (owner: string) => {
+    const client = (await env.DB.prepare('SELECT client_id AS id FROM appointments').first<{ id: number }>())!
+    await post(`/admin/clients/${client.id}/delete`, {}, owner)
+  }
+
+  it('removes her events when a client is deleted, retrying if Google refuses', async () => {
+    const owner = await signIn('owner@example.com')
+    await appointment()
+    await pushEvents(env)
+    await remove(owner)
+    refuse = 500
+    await pushEvents(env)
+    expect(events.size).toBe(1)
+    refuse = null
+    await pushEvents(env)
+    expect(events.size).toBe(0)
+  })
+
+  it('does not remove a newer appointment that took over the deleted number', async () => {
+    const owner = await signIn('owner@example.com')
+    await appointment()
+    await pushEvents(env)
+    await remove(owner)
+    const id = await appointment()
+    await pushEvents(env)
+    await pushEvents(env)
+    expect(events.get(`avitalak${id}`)?.status).toBe('confirmed')
+  })
+
+  it('says in the privacy text that appointments are kept in Google Calendar', async () => {
+    expect(await (await get('/policies')).text()).toContain('יומן Google')
   })
 
   it('does nothing while not connected', async () => {
