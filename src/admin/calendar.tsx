@@ -10,7 +10,7 @@ import { addDays, formatHe, toLocal, toUtc } from '../lib/time'
 import { notify, onFreed, sendSoon } from '../mail/jobs'
 import { readForm, validDate, validEmail, validName, validPhone } from '../pages/forms'
 import { clock } from '../pages/parts'
-import { AdminLayout, shortDate, toClock, toMinutes } from './layout'
+import { AdminLayout, NoteForm, shortDate, toClock, toMinutes } from './layout'
 
 export const calendar = new Hono<App>()
 
@@ -181,6 +181,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 409 = 200) 
             )}
           </>
         )}
+        <NoteForm id={a.id} note={a.note} />
         <p><a href={`/admin?date=${date}`}>חזרה ליום {shortDate(date)}</a></p>
       </section>
     </AdminLayout>,
@@ -221,4 +222,12 @@ calendar.post('/admin/appointments/:id/status', async (c) => {
     if (!(await reopen(c.env.DB, a.id))) return detail(c, TAKEN, 409)
   }
   return c.redirect(`/admin/appointments/${a.id}`)
+})
+
+calendar.post('/admin/appointments/:id/note', async (c) => {
+  const a = await getAppointment(c.env.DB, Number(c.req.param('id')))
+  if (!a) return c.notFound()
+  const f = await readForm(c)
+  await c.env.DB.prepare('UPDATE appointments SET note = ? WHERE id = ?').bind(f('note').slice(0, 500), a.id).run()
+  return c.redirect(f('back') === 'client' ? `/admin/clients/${a.client_id}` : `/admin/appointments/${a.id}`)
 })

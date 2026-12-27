@@ -28,6 +28,16 @@ export function AdminLayout({ title, user, children, notice, error }: {
   )
 }
 
+export function NoteForm({ id, note, back }: { id: number; note: string; back?: 'client' }) {
+  return (
+    <form method="post" action={`/admin/appointments/${id}/note`}>
+      {back && <input type="hidden" name="back" value={back} />}
+      <label>הערה לביקור (רק את רואה)<textarea name="note" maxlength={500}>{note}</textarea></label>
+      <button class="ghost">שמירת הערה</button>
+    </form>
+  )
+}
+
 export const toMinutes = (v: string): number | null => {
   const m = /^(\d{2}):(\d{2})$/.exec(v)
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null

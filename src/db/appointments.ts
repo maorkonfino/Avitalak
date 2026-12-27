@@ -13,6 +13,7 @@ export type Appointment = {
   status: Status
   created_at: number
   updated_at: number
+  note: string
 }
 
 export type AppointmentWithClient = Appointment & { client_name: string; client_phone: string; client_email: string | null }
@@ -106,6 +107,9 @@ export async function forClient(db: D1Database, clientId: number): Promise<Appoi
     .all<Appointment>()
   return results
 }
+
+/** A treatment that happened: marked done, or its time passed with nothing said against it. */
+export const isVisit = (a: Appointment, now: number) => a.status === 'done' || (a.status === 'booked' && a.end_ms <= now)
 
 export function canClientChange(startMs: number, now: number): boolean {
   return startMs - now > 24 * 60 * MINUTE

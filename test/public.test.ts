@@ -38,6 +38,11 @@ describe('public pages', () => {
     expect(html).toContain('href="/about"')
     expect(html).toContain('href="/courses"')
   })
+  it('fills the page with photos, without presenting stock ones as her work', async () => {
+    const { html } = await page('/')
+    for (const name of ['hero', 'brows', 'lashes', 'nails', 'gallery-1', 'gallery-4']) expect(html).toContain(`/photos/${name}.jpg`)
+    expect(html).not.toContain('העבודות שלי')
+  })
   it('reflects a price change at once and drops hidden treatments', async () => {
     const t = (await getTreatment(env.DB, 3))!
     await saveTreatment(env.DB, { ...t, price_ils: 257 })

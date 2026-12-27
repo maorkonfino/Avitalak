@@ -2,17 +2,18 @@ import { Hono, type Context } from 'hono'
 import { requestCode, verifyCode } from '../auth/codes'
 import { requireUser } from '../auth/guard'
 import { endSession, startSession } from '../auth/session'
-import { canClientChange, forClient, getAppointment, move, setStatus, type Appointment } from '../db/appointments'
+import { canClientChange, forClient, getAppointment, isVisit, move, setStatus, type Appointment } from '../db/appointments'
 import { getClientByEmail, normalizeEmail } from '../db/clients'
 import { isOpen, openSlots } from '../db/open'
 import { getSettings } from '../db/schedule'
-import { getTreatment } from '../db/treatments'
+import { getTreatment, listTreatments } from '../db/treatments'
 import type { App } from '../env'
 import { CONTACT, price, waLink } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
 import { notify, onFreed, sendSoon, tooManyChanges } from '../mail/jobs'
 import { clientIp, localPath, readForm, validEmail } from './forms'
 import { Layout } from './layout'
+import { shortDate } from '../admin/layout'
 import { CodeForm, SlotPicker } from './parts'
 
 export const account = new Hono<App>()
@@ -78,7 +79,6 @@ account.post('/logout', async (c) => {
 })
 
 const DONE: Record<string, string> = { booked: 'התור נקבע! שלחנו אישור במייל.', moved: 'התור עודכן.', cancelled: 'התור בוטל.' }
-const STATUS = { booked: '', cancelled: 'בוטל', done: 'בוצע', no_show: 'לא הגעת' }
 
 async function accountPage(c: Context<App>, opts: { error?: string; status?: 400 } = {}) {
   const user = c.get('user')!
@@ -86,7 +86,8 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
   const all = client ? await forClient(c.env.DB, client.id) : []
   const now = Date.now()
   const upcoming = all.filter((a) => a.status === 'booked' && a.end_ms > now).reverse()
-  const past = all.filter((a) => !upcoming.includes(a))
+  const past = all.filter((a) => isVisit(a, now))
+  const offered = new Set((await listTreatments(c.env.DB)).map((t) => t.id))
   const waiting = client
     ? (await c.env.DB.prepare(
         `SELECT w.id, w.date, t.name FROM waitlist w JOIN treatments t ON t.id = w.treatment_id WHERE w.client_id = ? AND w.date >= ? ORDER BY w.date`,
@@ -136,12 +137,17 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
           </>
         )}
         {past.length > 0 && (
-          <details>
-            <summary>תורים קודמים</summary>
-            <ul class="list">
-              {past.map((a) => <li>{a.treatment_name} · {formatHe(a.start_ms)} {STATUS[a.status]}</li>)}
+          <>
+            <h2>הטיפולים הקודמים שלך</h2>
+            <ul class="history">
+              {past.map((a) => (
+                <li class="line">
+                  <span>{shortDate(toLocal(a.start_ms).date)} · {a.treatment_name} · {price(a.price_ils)}</span>
+                  {offered.has(a.treatment_id) && <a href={`/book/${a.treatment_id}`}>לקבוע שוב</a>}
+                </li>
+              ))}
             </ul>
-          </details>
+          </>
         )}
         <form method="post" action="/logout"><button class="ghost">התנתקות</button></form>
       </section>

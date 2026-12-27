@@ -63,28 +63,33 @@ function About() {
   )
 }
 
+/** Categories with a photo of their own on the home page. */
+const PICTURED = ['brows', 'lashes', 'nails']
+
 publicPages.get('/', async (c) => {
   const treatments = (await listTreatments(c.env.DB)).filter((t) => t.category !== 'courses')
   const tabs = Object.entries(CATEGORIES).filter(([key]) => key !== 'courses')
   return c.html(
     <Layout title="דף בית" user={c.get('user')}>
       <section class="hero">
-        <img src="/avital-photo.avif" alt="אביטל אברמוב קונפינו" width="344" height="442" />
-        <div>
-          <h1>גבות, ריסים וציפורניים במראה טבעי</h1>
-          <p>אביטל אברמוב קונפינו · עלי זהב</p>
-          <p class="row">
-            <a class="button" href="#book">לקביעת תור</a>
-            <a class="button ghost" href={waLink(CONTACT.phone, 'היי אביטל, ')}>וואטסאפ</a>
-          </p>
-        </div>
+        <img src="/photos/hero.jpg" alt="" width="1200" height="800" />
+        <h1>גבות, ריסים וציפורניים במראה טבעי</h1>
+        <p>אביטל אברמוב קונפינו · עלי זהב</p>
+        <p class="row">
+          <a class="button" href="#book">לקביעת תור</a>
+          <a class="button ghost" href={waLink(CONTACT.phone, 'היי אביטל, ')}>וואטסאפ</a>
+        </p>
       </section>
       <section id="book" class="services">
         <h2>מה נעשה היום?</h2>
         <fieldset class="tabs">
           <legend class="sr">בחירת קטגוריה</legend>
           {tabs.map(([key, label]) => (
-            <label><input type="radio" name="cat" id={`cat-${key}`} checked={key === 'brows'} />{key === 'packages' ? 'חבילות' : label}</label>
+            <label class={PICTURED.includes(key) ? 'pictured' : ''}>
+              <input type="radio" name="cat" id={`cat-${key}`} checked={key === 'brows'} />
+              {PICTURED.includes(key) && <img src={`/photos/${key}.jpg`} alt="" width="500" height="500" />}
+              {label}
+            </label>
           ))}
         </fieldset>
         <ul class="items">{treatments.map((t) => <Row t={t} />)}</ul>
@@ -94,11 +99,20 @@ publicPages.get('/', async (c) => {
         <p>{price(1600)}, בתוקף למשך 3 חודשים</p>
         <a class="button" href={waLink(CONTACT.phone, 'היי אביטל, אשמח לפרטים על חבילת המיקרובליידינג')}>לפרטים בוואטסאפ</a>
       </section>
-      <section class="intro">
-        <h2>נעים להכיר,</h2>
-        <p>אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.</p>
-        <p>פרפקציוניסטית שלא מתפשרת על איכות, אסתטיקה וסטריליות.</p>
-        <a href="/about">לקרוא עוד</a>
+      <section class="gallery">
+        <h2>השראה</h2>
+        <div>
+          {[1, 2, 3, 4].map((n) => <img src={`/photos/gallery-${n}.jpg`} alt="" width="700" height="700" loading="lazy" />)}
+        </div>
+      </section>
+      <section class="about intro">
+        <img src="/avital-photo.avif" alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
+        <div class="about-text">
+          <h2>נעים להכיר,</h2>
+          <p>אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.</p>
+          <p>פרפקציוניסטית שלא מתפשרת על איכות, אסתטיקה וסטריליות.</p>
+          <a href="/about">לקרוא עוד</a>
+        </div>
       </section>
       <section class="teaser">
         <h2>קורסים והשתלמויות</h2>
