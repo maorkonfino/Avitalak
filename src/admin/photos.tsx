@@ -11,8 +11,8 @@ async function places(db: D1Database) {
   const categories = (await listCategories(db)).filter((k) => k.key !== COURSES)
   const fixed = (Object.keys(PHOTO_SLOTS) as Slot[]).filter((slot) => !categories.some((k) => k.key === slot))
   return [
-    ...fixed.map((slot) => ({ slot: slot as string, label: PHOTO_SLOTS[slot].label as string })),
-    ...categories.map((k) => ({ slot: k.key, label: `קטגוריה: ${k.name}` })),
+    ...fixed.map((slot) => ({ slot: slot as string, label: PHOTO_SLOTS[slot].label as string, category: false })),
+    ...categories.map((k) => ({ slot: k.key, label: `קטגוריה: ${k.name}`, category: true })),
   ]
 }
 
@@ -26,7 +26,7 @@ async function page(c: Context<App>, error?: string, status: 200 | 400 = 200) {
     <AdminLayout title="תמונות" user={c.get('user')} error={error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
       <p class="muted">בוחרים תמונה והיא עולה מיד לאתר.</p>
       <div class="grid">
-        {list.map(({ slot, label }) => (
+        {list.map(({ slot, label, category }) => (
           <section class="card photo-card">
             <h3>{label}</h3>
             {current.src(slot) ? <img class="thumb" src={current.src(slot)} alt="" loading="lazy" /> : <div class="thumb empty">אין תמונה</div>}
@@ -34,8 +34,12 @@ async function page(c: Context<App>, error?: string, status: 200 | 400 = 200) {
               <label class="button ghost pick">{current.src(slot) ? 'החלפת תמונה' : 'הוספת תמונה'}<input type="file" name="photo" accept="image/*" required class="sr" /></label>
               <noscript><button>העלאה</button></noscript>
             </form>
-            {current.isOwn(slot) && (
-              <form method="post" action={`/admin/photos/${slot}/remove`}><button class="ghost">{isSlot(slot) ? 'חזרה לתמונה הקודמת' : 'הסרת התמונה'}</button></form>
+            {/* A category can do without a picture; the page itself would be left with a hole. */}
+            {(category ? current.src(slot) : current.isOwn(slot)) && (
+              <form method="post" action={`/admin/photos/${slot}/remove`}><button class="ghost">{category ? 'הסרת התמונה' : 'חזרה לתמונה הקודמת'}</button></form>
+            )}
+            {current.removed(slot) && (
+              <form method="post" action={`/admin/photos/${slot}/restore`}><button class="ghost">שחזור תמונה</button></form>
             )}
           </section>
         ))}
@@ -80,6 +84,18 @@ photoAdmin.post('/admin/photos/:slot', async (c) => {
 })
 
 photoAdmin.post('/admin/photos/:slot/remove', async (c) => {
-  await c.env.DB.prepare('DELETE FROM photos WHERE slot = ?').bind(c.req.param('slot')).run()
+  const slot = c.req.param('slot')
+  const place = (await places(c.env.DB)).find((p) => p.slot === slot)
+  if (!place) return c.notFound()
+  // A category with a picture built into the site needs a mark, or that picture would come back.
+  await (place.category && isSlot(slot)
+    ? c.env.DB.prepare("INSERT OR REPLACE INTO photos (slot, type, data, updated_at) VALUES (?, '', '', ?)").bind(slot, Date.now())
+    : c.env.DB.prepare('DELETE FROM photos WHERE slot = ?').bind(slot)
+  ).run()
+  return c.redirect('/admin/photos')
+})
+
+photoAdmin.post('/admin/photos/:slot/restore', async (c) => {
+  await c.env.DB.prepare("DELETE FROM photos WHERE slot = ? AND type = ''").bind(c.req.param('slot')).run()
   return c.redirect('/admin/photos')
 })

@@ -17,11 +17,16 @@ export const isSlot = (v: string): v is Slot => Object.hasOwn(PHOTO_SLOTS, v)
 
 /** Where each slot's photo is, and which of them are hers. One query for the whole page. */
 export async function photos(db: D1Database) {
-  const { results } = await db.prepare('SELECT slot, updated_at FROM photos').all<{ slot: string; updated_at: number }>()
-  const own = new Map(results.map((r) => [r.slot, r.updated_at]))
+  const { results } = await db.prepare('SELECT slot, type, updated_at FROM photos').all<{ slot: string; type: string; updated_at: number }>()
+  const rows = new Map(results.map((r) => [r.slot, r]))
+  /** A row with no type marks a picture that came with the site and that she removed. */
+  const removed = (slot: string) => rows.get(slot)?.type === ''
+  const isOwn = (slot: string) => rows.has(slot) && !removed(slot)
   return {
-    /** A category she added has no stand-in: empty until she uploads one. */
-    src: (slot: string) => (own.has(slot) ? `/photo/${slot}?v=${own.get(slot)}` : isSlot(slot) ? PHOTO_SLOTS[slot].original : ''),
-    isOwn: (slot: string) => own.has(slot),
+    /** Empty when there is nothing to show: a category she added, or a picture she removed. */
+    src: (slot: string) =>
+      isOwn(slot) ? `/photo/${slot}?v=${rows.get(slot)!.updated_at}` : !removed(slot) && isSlot(slot) ? PHOTO_SLOTS[slot].original : '',
+    isOwn,
+    removed,
   }
 }

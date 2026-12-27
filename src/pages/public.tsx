@@ -150,7 +150,7 @@ publicPages.get('/photo/:slot', async (c) => {
   const row = await c.env.DB.prepare('SELECT type, data FROM photos WHERE slot = ?')
     .bind(c.req.param('slot'))
     .first<{ type: string; data: string }>()
-  if (!row) return c.notFound()
+  if (!row?.type) return c.notFound()
   // The browser's own decoder: decoding in script would use up the free plan's CPU time.
   const image = await fetch(`data:${row.type};base64,${row.data}`)
   return new Response(image.body, {

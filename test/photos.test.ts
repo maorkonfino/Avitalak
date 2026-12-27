@@ -47,9 +47,9 @@ describe('her own photos', () => {
     expect((await upload('other', jpeg())).status).toBe(404)
   })
   it('can go back to the original', async () => {
-    await upload('brows', jpeg())
-    await post('/admin/photos/brows/remove', {}, owner)
-    expect(await home()).toContain('src="/photos/brows.jpg"')
+    await upload('hero', jpeg())
+    await post('/admin/photos/hero/remove', {}, owner)
+    expect(await home()).toContain('src="/photos/hero.jpg"')
   })
   it('calls the gallery her work only once all of it is hers', async () => {
     for (const n of [1, 2, 3]) await upload(`gallery-${n}`, jpeg())

@@ -62,3 +62,34 @@ describe('a picture for a category she added', () => {
     expect(await env.DB.prepare('SELECT count(*) AS n FROM photos WHERE slot = ?').bind(key).first('n')).toBe(0)
   })
 })
+
+describe('the pictures that came with the site', () => {
+  const card = async (slot: string) =>
+    (await page('/admin/photos', owner)).split('<section').find((s) => s.includes(`action="/admin/photos/${slot}"`))!
+
+  it('can be removed from a category, leaving a text tab, and brought back', async () => {
+    expect(await card('brows')).toContain('הסרת התמונה')
+    await post('/admin/photos/brows/remove', {}, owner)
+    expect(await card('brows')).toContain('class="thumb empty"')
+    expect(await page('/')).not.toContain('/photos/brows.jpg')
+    expect((await get('/photo/brows')).status).toBe(404)
+
+    await post('/admin/photos/brows/restore', {}, owner)
+    expect(await card('brows')).toContain('/photos/brows.jpg')
+  })
+
+  it('are removed altogether, also after she replaced one', async () => {
+    await upload('nails')
+    await post('/admin/photos/nails/remove', {}, owner)
+    expect(await card('nails')).toContain('class="thumb empty"')
+    expect(await card('nails')).not.toContain('הסרת התמונה')
+  })
+
+  it('stay on the page itself, where she can only replace them', async () => {
+    expect(await card('hero')).not.toContain('הסרת התמונה')
+    await post('/admin/photos/hero/remove', {}, owner)
+    expect(await card('hero')).toContain('/photos/hero.jpg')
+    await upload('hero')
+    expect(await card('hero')).toContain('חזרה לתמונה הקודמת')
+  })
+})
