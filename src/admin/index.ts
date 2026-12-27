@@ -4,6 +4,7 @@ import type { App } from '../env'
 import { calendar } from './calendar'
 import { clientAdmin } from './clients'
 import { hoursAdmin } from './hours'
+import { insights } from './insights'
 import { messageAdmin } from './messages'
 import { systemAdmin } from './system'
 import { treatmentAdmin } from './treatments'
@@ -19,3 +20,4 @@ admin.route('/', hoursAdmin)
 admin.route('/', clientAdmin)
 admin.route('/', messageAdmin)
 admin.route('/', systemAdmin)
+admin.route('/', insights)

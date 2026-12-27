@@ -121,3 +121,5 @@ summary { cursor: pointer; }
 .cal-block { background: #cbc4bf; color: var(--ink); border: 1px solid #8f837a; }
 .cal-appt { background: #f3ddcd; color: var(--ink); border: 1px solid var(--accent); }
 .cal-appt.no_show { opacity: .6; text-decoration: line-through; }
+.total { text-align: center; font-size: 2.5rem; margin: 0; }
+.bar { height: 6px; background: var(--card); border-radius: 3px; }

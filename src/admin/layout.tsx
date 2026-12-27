@@ -10,6 +10,8 @@ const SECTIONS = [
   ['/admin/clients', 'לקוחות'],
   ['/admin/messages', 'הודעות'],
   ['/admin/waitlist', 'המתנה'],
+  ['/admin/returning', 'לחזרה'],
+  ['/admin/summary', 'סיכום'],
   ['/admin/settings', 'הגדרות'],
 ]
 

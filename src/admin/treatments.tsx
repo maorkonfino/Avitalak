@@ -25,6 +25,9 @@ function Editor({ t }: { t?: Treatment }) {
         <label>מחיר בש"ח<input type="number" name="price" min={0} max={100000} value={String(t?.price_ils ?? '')} required /></label>
         <label>סדר הצגה<input type="number" name="sort" value={String(t?.sort ?? 999)} required /></label>
       </div>
+      <label>להזכיר לחזור אחרי כמה שבועות (ריק = לא להזכיר)
+        <input type="number" name="returnWeeks" min={1} max={104} value={String(t?.return_weeks ?? '')} />
+      </label>
       <label>תיאור (לא חובה)<textarea name="description" maxlength={3000}>{t?.description ?? ''}</textarea></label>
       <fieldset class="row">
         <legend>ימים מסוימים בלבד (ריק = כל יום פתוח)</legend>
@@ -96,6 +99,7 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
     sort: integer(f('sort'), 0, 100_000) ?? 999,
     active: f('active') === 'on' ? 1 : 0,
     days: days.length && days.length < 7 ? days.join(',') : null,
+    return_weeks: integer(f('returnWeeks'), 1, 104),
   })
   return c.redirect('/admin/treatments?saved=1')
 })
