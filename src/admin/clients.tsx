@@ -181,7 +181,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 400 = 200) 
             </li>
           ))}
         </ul>
-        <details open={!!error}>
+        <details class="action" open={!!error}>
           <summary class="button ghost">עריכת פרטים</summary>
           <form method="post" action={`/admin/clients/${client.id}`}>
             <label>שם<input name="name" value={client.name} required maxlength={80} /></label>
@@ -192,8 +192,8 @@ async function detail(c: Context<App>, error?: string, status: 200 | 400 = 200) 
             <button>שמירה</button>
           </form>
         </details>
-        <details>
-          <summary>מחיקת הלקוחה</summary>
+        <details class="action">
+          <summary class="button danger">מחיקת הלקוחה</summary>
           <p>המחיקה מסירה את הפרטים ואת כל היסטוריית התורים, ואי אפשר לבטל אותה.</p>
           <form method="post" action={`/admin/clients/${client.id}/delete`}><button class="danger">מחיקה לצמיתות</button></form>
         </details>

@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { openSlots } from '../src/db/open'
 import { getTreatment } from '../src/db/treatments'
 import { addDays, toLocal } from '../src/lib/time'
-import { get, wipe } from './helpers'
+import { createClient } from '../src/db/clients'
+import { get, signIn, wipe } from './helpers'
 
 beforeEach(wipe)
 
@@ -36,5 +37,15 @@ describe('footer', () => {
 describe('footer Facebook', () => {
   it('links to her Facebook page', async () => {
     expect(await (await get('/')).text()).toContain('href="https://www.facebook.com/ak.avital"')
+  })
+})
+
+describe('client page actions', () => {
+  it('shows editing and deleting as matching buttons', async () => {
+    const owner = await signIn('owner@example.com')
+    const { id } = await createClient(env.DB, { name: 'דנה', phone: '0501234567' })
+    const html = await (await get(`/admin/clients/${id}`, owner)).text()
+    expect(html).toMatch(/class="action"[^>]*><summary class="button ghost">עריכת פרטים/)
+    expect(html).toMatch(/class="action"[^>]*><summary class="button danger">מחיקת הלקוחה/)
   })
 })
