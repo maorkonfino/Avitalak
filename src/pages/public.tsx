@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { aboutText, paragraphs } from '../db/about'
 import { photos, type Slot } from '../db/photos'
 import { COURSES, listCategories, listTreatments, type Treatment } from '../db/treatments'
 import type { App } from '../env'
@@ -45,19 +46,13 @@ function Row({ t }: { t: Treatment }) {
   )
 }
 
-function About({ photo }: { photo: string }) {
+function About({ photo, text }: { photo: string; text: string }) {
   return (
     <section class="about">
       <img src={photo} alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
       <div class="about-text">
         <h2>נעים להכיר,</h2>
-        <p>אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.</p>
-        <p>פרפקציוניסטית שלא מתפשרת על איכות, אסתטיקה וסטריליות. שמה לה למטרה לטפל ולשרת ברמה גבוהה לכל לקוחה ותלמידה.</p>
-        <p>אביטל התחילה להתעסק בתחום הגבות לפני 15 שנים, אחרי שהרסו לה את הגבות, ומאז הפכה לאחראית על שיקום הגבות של כל הסובבים אותה. את העסק פתחה ב-2016 כדי לעסוק בתחום הציפורניים. בתור כוססת ציפורניים היא לא הצליחה למצוא מישהי שתדע להתמודד עם הציפורניים שלה וכך נפתחה לעוד תחום מעבר לגבות.</p>
-        <p>היום היא מעצבת ויוצרת גבות במראה טבעי בשיטת המיקרובליידינג. בתחום הציפורניים היא עובדת בשיטה של בניה משקמת לציפורניים פגועות והצליחה לעזור לעשרות נשים להפסיק לכסוס ציפורניים ולגלות את היד הנשית שתמיד חלמו עליה.</p>
-        <p>מה עוד היא עושה בקליניקה? טיפולי הרמת גבות לתיקון צמיחה הפוכה, עיבוי והחלקת שיערות קופצות. טיפולי הרמת ריסים ולק ג'ל עם תיקון מבנה אנטומי.</p>
-        <p>את הידע שלה היא גם מעבירה הלאה. לאביטל יש תואר ראשון בחינוך ותעודת הוראה והיא מעבירה הדרכות והשתלמויות במכללות ובקליניקה הפרטית שלה.</p>
-        <p>אביטל כאן לשירותך, מוכנה להגשים לך חלום לגבות מושלמות, ריסים מהפנטות וידיים מטופחות ונשיות.</p>
+        {paragraphs(text).map((p) => <p class="pre">{p}</p>)}
         <a class="button ghost" href={waLink(CONTACT.phone, 'היי אביטל, ')}>צרי איתי קשר</a>
       </div>
     </section>
@@ -107,8 +102,7 @@ publicPages.get('/', async (c) => {
         <img src={photo.src('portrait')} alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
         <div class="about-text">
           <h2>נעים להכיר,</h2>
-          <p>אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.</p>
-          <p>פרפקציוניסטית שלא מתפשרת על איכות, אסתטיקה וסטריליות.</p>
+          {paragraphs(await aboutText(c.env.DB, 'intro')).map((p) => <p class="pre">{p}</p>)}
           <a href="/about">לקרוא עוד</a>
         </div>
       </section>
@@ -136,7 +130,7 @@ publicPages.get('/courses', async (c) => {
 publicPages.get('/about', async (c) =>
   c.html(
     <Layout title="עלי" user={c.get('user')}>
-      <About photo={(await photos(c.env.DB)).src('portrait')} />
+      <About photo={(await photos(c.env.DB)).src('portrait')} text={await aboutText(c.env.DB, 'full')} />
     </Layout>,
   ),
 )

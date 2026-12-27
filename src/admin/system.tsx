@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { pushEvents } from '../calendar/events'
 import { calendarConnected, calendarStatus, syncBusy } from '../calendar/google'
+import { ABOUT_MAX, aboutText, saveAbout } from '../db/about'
 import { getSettings } from '../db/schedule'
 import type { App } from '../env'
 import { gmailConfigured, gmailConnection } from '../mail/gmail'
@@ -22,6 +23,7 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
   const connected = calendarConnected(c.env)
   const calendar = await calendarStatus(c.env.DB)
   const gmail = gmailConfigured(c.env) ? await gmailConnection(c.env.DB) : null
+  const [intro, full] = [await aboutText(c.env.DB, 'intro'), await aboutText(c.env.DB, 'full')]
   return c.html(
     <AdminLayout title="הגדרות" user={c.get('user')} error={error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
       <section class="panel">
@@ -30,6 +32,13 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
             <label>{f.label}<input type="number" name={f.key} min={f.min} max={f.max} value={String(settings[f.key])} required /></label>
           ))}
           <button>שמירה</button>
+        </form>
+        <h2>הטקסט עלי</h2>
+        <form method="post" action="/admin/settings/about">
+          <label>בדף הבית (קצר)<textarea name="intro" rows={5} maxlength={ABOUT_MAX}>{intro}</textarea></label>
+          <label>בדף "עלי"<textarea name="full" rows={16} maxlength={ABOUT_MAX}>{full}</textarea></label>
+          <p class="muted">שורה ריקה מתחילה פסקה חדשה. תיבה ריקה מחזירה את הטקסט המקורי.</p>
+          <button>שמירת הטקסט</button>
         </form>
         <h2>שליחת דוא"ל</h2>
         {!gmailConfigured(c.env) ? (
@@ -87,6 +96,15 @@ systemAdmin.post('/admin/settings', async (c) => {
   )
     .bind(JSON.stringify(values))
     .run()
+  return c.redirect('/admin/settings?saved=1')
+})
+
+systemAdmin.post('/admin/settings/about', async (c) => {
+  const f = await readForm(c)
+  const [intro, full] = [f('intro'), f('full')]
+  if (Math.max(intro.length, full.length) > ABOUT_MAX) return settingsPage(c, 'הטקסט ארוך מדי.', 400)
+  await saveAbout(c.env.DB, 'intro', intro)
+  await saveAbout(c.env.DB, 'full', full)
   return c.redirect('/admin/settings?saved=1')
 })
 
