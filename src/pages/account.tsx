@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { requestCode, verifyCode } from '../auth/codes'
 import { requireUser } from '../auth/guard'
 import { endSession, startSession } from '../auth/session'
+import { takenInCalendar } from '../calendar/google'
 import { canClientChange, forClient, getAppointment, isVisit, move, setStatus, type Appointment } from '../db/appointments'
 import { getClientByEmail, normalizeEmail } from '../db/clients'
 import { isOpen, openSlots } from '../db/open'
@@ -202,7 +203,11 @@ account.post('/account/:id/move', requireUser, async (c) => {
   const t = (await getTreatment(c.env.DB, a.treatment_id))!
   const duration_min = (a.end_ms - a.start_ms) / 60_000
   const { gapMin } = await getSettings(c.env.DB)
-  if (!(await isOpen(c.env.DB, { ...t, duration_min }, start, now, a.id)) || !(await move(c.env.DB, a.id, start, gapMin))) {
+  if (
+    !(await isOpen(c.env.DB, { ...t, duration_min }, start, now, a.id)) ||
+    (await takenInCalendar(c.env, start, start + duration_min * 60_000, gapMin)) ||
+    !(await move(c.env.DB, a.id, start, gapMin))
+  ) {
     return c.redirect(`/account/${a.id}/move?taken=1`)
   }
   await notify(c.env, 'moved', a.id, true)

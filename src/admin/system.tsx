@@ -1,10 +1,11 @@
 import { Hono, type Context } from 'hono'
 import { hmac } from '../auth/hash'
+import { calendarConnected, calendarStatus, syncBusy } from '../calendar/google'
 import { between } from '../db/appointments'
 import { getSettings } from '../db/schedule'
 import type { App, Env } from '../env'
 import { waLink } from '../lib/text'
-import { toLocal } from '../lib/time'
+import { formatHe, toLocal } from '../lib/time'
 import { readForm } from '../pages/forms'
 import { AdminLayout, shortDate } from './layout'
 
@@ -51,6 +52,8 @@ const FIELDS = [
 async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 = 200) {
   const settings = await getSettings(c.env.DB)
   const feed = `${new URL(c.req.url).origin}/calendar/${await feedToken(c.env)}.ics`
+  const connected = calendarConnected(c.env)
+  const calendar = await calendarStatus(c.env.DB)
   return c.html(
     <AdminLayout title="הגדרות" user={c.get('user')} error={error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
       <section class="panel">
@@ -60,6 +63,17 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
           ))}
           <button>שמירה</button>
         </form>
+        <h2>חסימה לפי יומן Google</h2>
+        {!connected ? (
+          <p class="muted">לא מחובר. פגישות ביומן שלך לא חוסמות שעות באתר.</p>
+        ) : (
+          <>
+            {calendar.error && <p class="error">העדכון האחרון נכשל ({calendar.error}). האתר משתמש במה שנקרא לאחרונה.</p>}
+            <p>{calendar.ok ? `מחובר. עודכן לאחרונה: ${formatHe(calendar.ok)}` : 'עדיין לא נקרא מהיומן.'}</p>
+            <p class="muted">זמנים שבהם את "עסוקה" ביומן לא מוצעים ללקוחות. אירוע של יום שלם צריך לסמן כ"עסוק" כדי שיחסום.</p>
+            <form method="post" action="/admin/calendar-sync"><button class="ghost">עדכון עכשיו</button></form>
+          </>
+        )}
         <h2>היומן בטלפון</h2>
         <p>הוסיפי את הכתובת הזו כ"לוח שנה במנוי" באייפון או ביומן Google. היא פרטית: מי שמחזיק בה רואה את התורים.</p>
         <input readonly dir="ltr" value={feed} aria-label="כתובת היומן" />
@@ -73,6 +87,11 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
 }
 
 systemAdmin.get('/admin/settings', (c) => settingsPage(c))
+
+systemAdmin.post('/admin/calendar-sync', async (c) => {
+  await syncBusy(c.env, Date.now())
+  return c.redirect('/admin/settings')
+})
 
 systemAdmin.post('/admin/settings', async (c) => {
   const f = await readForm(c)

@@ -38,6 +38,23 @@ change `MAIL_FROM` to `Avital <noreply@avitalak.co.il>`.
 
 If `wrangler d1 create` offers to edit the config, answer no and paste the id yourself.
 
+## Block the times she is busy (Google Calendar)
+
+The site asks Google only when she is busy, never what the events are. It reads every 5 minutes, and once
+more at the moment of booking. Without the two secrets below the feature is off.
+
+1. At [console.cloud.google.com](https://console.cloud.google.com) create a project (no billing needed) and
+   enable **Google Calendar API**.
+2. IAM & Admin, Service Accounts: create one (no roles), then Keys, Add key, JSON. Keep the file private.
+3. In Google Calendar on a computer: her calendar, Settings and sharing, share with the service account's
+   address, permission **See only free/busy**.
+4. In Cloudflare (the Worker, Settings, Variables and Secrets) add two secrets: `GOOGLE_SERVICE_ACCOUNT`
+   (the whole content of the JSON file) and `GOOGLE_CALENDAR_ID` (her calendar's address, usually her Gmail).
+5. In management, under הגדרות, press **עדכון עכשיו**.
+
+All-day events are "Free" by default in Google: mark them "Busy" to block the day. Booking by hand in
+management ignores her Google calendar.
+
 ## Moving from Wix
 
 1. Try everything on the `workers.dev` address while Wix stays live.

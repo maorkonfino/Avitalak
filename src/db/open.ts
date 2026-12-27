@@ -23,7 +23,7 @@ export async function openSlots(
   const result = new Map<string, number[]>()
   if (from > to) return result
   const { weekly, overrides } = await getHours(db, from, to)
-  const busy = await busyBetween(db, toUtc(from, 0) - 86_400_000, toUtc(to, 0) + 2 * 86_400_000, opts.exceptId)
+  const busy = await busyBetween(db, toUtc(from, 0) - 86_400_000, toUtc(to, 0) + 2 * 86_400_000, opts.exceptId, !opts.admin)
   const treatmentDays = treatment.days ? treatment.days.split(',').map(Number) : null
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const slots = slotsFor({

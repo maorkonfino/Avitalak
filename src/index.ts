@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { admin } from './admin'
 import { feeds } from './admin/system'
 import { sameOrigin, withUser } from './auth/guard'
+import { syncBusy } from './calendar/google'
 import type { App, Env } from './env'
 import { cleanUp, queueReminders } from './mail/jobs'
 import { flush } from './mail/outbox'
@@ -23,6 +24,7 @@ app.route('/', unsubscribe)
 export default {
   fetch: app.fetch,
   async scheduled(event: ScheduledController, env: Env) {
+    await syncBusy(env, Date.now())
     await queueReminders(env, event.scheduledTime)
     await flush(env, Date.now())
     await cleanUp(env, Date.now())

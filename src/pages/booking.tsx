@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { requestCode, verifyCode } from '../auth/codes'
 import { requireUser } from '../auth/guard'
 import { startSession } from '../auth/session'
+import { takenInCalendar } from '../calendar/google'
 import { book } from '../db/appointments'
 import { getClientByEmail, normalizeEmail, upsertClientByEmail, type Client } from '../db/clients'
 import { isOpen, openSlots } from '../db/open'
@@ -138,6 +139,9 @@ async function complete(c: Context<App>, t: Treatment, d: Details) {
   if (await tooManyChanges(c.env.DB, d.email)) return picker(c, t, { error: BUSY_DAY })
   if (!(await isOpen(c.env.DB, t, d.start, Date.now()))) return picker(c, t, { error: TAKEN, date: toLocal(d.start).date })
   const { gapMin } = await getSettings(c.env.DB)
+  if (await takenInCalendar(c.env, d.start, d.start + t.duration_min * 60_000, gapMin)) {
+    return picker(c, t, { error: TAKEN, date: toLocal(d.start).date })
+  }
   const id = await book(c.env.DB, { clientId: client.id, treatment: t, startMs: d.start, gapMin, maxUpcoming: MAX_UPCOMING })
   if (!id) {
     const free = await isOpen(c.env.DB, t, d.start, Date.now())
