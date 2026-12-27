@@ -167,7 +167,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 409 = 200) 
     <AdminLayout title="יומן" user={c.get('user')} error={error}>
       <section class="panel">
         <h2><a href={`/admin/clients/${a.client_id}`}>{a.client_name}</a></h2>
-        <p>{a.treatment_name} · {price(a.price_ils)}<br />{formatHe(a.start_ms)} {STATUS[a.status]}</p>
+        <p>{a.treatment_name} · {price(a.price_ils)}<br />{formatHe(a.start_ms)} {STATUS[a.status]}<br />{a.address}</p>
         {a.status === 'booked' && !started(a) && (
           a.confirmed_start === a.start_ms
             ? <p class="notice">✓ אישרה הגעה</p>

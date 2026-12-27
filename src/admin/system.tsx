@@ -91,7 +91,7 @@ systemAdmin.post('/admin/settings', async (c) => {
 })
 
 // Sign-in codes, sessions and queued mail are left out on purpose.
-const BACKUP_TABLES = ['categories', 'clients', 'treatments', 'weekly_hours', 'overrides', 'appointments', 'waitlist', 'templates', 'settings']
+const BACKUP_TABLES = ['addresses', 'categories', 'clients', 'treatments', 'weekly_hours', 'overrides', 'appointments', 'waitlist', 'templates', 'settings']
 
 systemAdmin.get('/admin/backup', async (c) => {
   const results = await c.env.DB.batch(BACKUP_TABLES.map((t) => c.env.DB.prepare(`SELECT * FROM ${t}`)))

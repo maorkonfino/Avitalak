@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono'
+import { listAddresses } from '../db/addresses'
 import type { App } from '../env'
 import { sendSoon } from '../mail/jobs'
 import { DEFAULT_TEMPLATES, getTemplate, type TemplateKey } from '../mail/templates'
@@ -8,7 +9,7 @@ import { AdminLayout } from './layout'
 export const messageAdmin = new Hono<App>()
 
 /* She writes {שם}; what is stored and filled in is {{name}}. */
-const WORDS: [string, string][] = [['שם', 'name'], ['טיפול', 'treatment'], ['מועד', 'when'], ['מחיר', 'price'], ['קישור', 'link'], ['טלפון', 'phone'], ['אירוע', 'event']]
+const WORDS: [string, string][] = [['שם', 'name'], ['טיפול', 'treatment'], ['מועד', 'when'], ['מחיר', 'price'], ['קישור', 'link'], ['טלפון', 'phone'], ['אירוע', 'event'], ['כתובת', 'address']]
 const toWords = (text: string) => WORDS.reduce((t, [he, key]) => t.replaceAll(`{{${key}}}`, `{${he}}`), text)
 const fromWords = (text: string) => WORDS.reduce((t, [he, key]) => t.replaceAll(`{${he}}`, `{{${key}}}`), text)
 
@@ -46,6 +47,7 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
   const keys = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[]
   const texts = await Promise.all(keys.map((k) => getTemplate(c.env.DB, k)))
   const picked = new Set(draft.picked)
+  const addresses = await listAddresses(c.env.DB)
 
   return c.html(
     <AdminLayout title="הודעות" user={c.get('user')} error={error} notice={c.req.query('notice')}>
@@ -83,6 +85,10 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
           <label class="check"><input type="checkbox" name="greet" id="greet" checked={draft.greet} />לפתוח ב"היי" ושם הלקוחה</label>
           <label>ההודעה<textarea name="body" id="body" required maxlength={4000}>{draft.body}</textarea></label>
           <Insert words={['שם']} />
+          {/* A message to clients is not about one appointment, so the address itself goes in. */}
+          <div class="chips">
+            {addresses.map((x) => <button type="button" class="chip" data-insert={x.text}>+ {x.text}</button>)}
+          </div>
           <div class="preview" id="preview" hidden />
           <button>שליחה</button>
         </fieldset>
@@ -163,7 +169,7 @@ async function editor(c: Context<App>, key: TemplateKey, error?: string, status:
         <label>נושא<input name="subject" value={toWords(text.subject)} maxlength={150} /></label>
         <label>תוכן<textarea name="body" maxlength={4000} rows={10}>{toWords(text.body)}</textarea></label>
         {key === 'reminder' && <p class="muted">כפתור "אישור הגעה" נוסף לבד בסוף ההודעה.</p>}
-        <Insert words={key === 'admin_notice' ? ['שם', 'טלפון', 'אירוע', 'טיפול', 'מועד', 'מחיר', 'קישור'] : ['שם', 'טיפול', 'מועד', 'מחיר', 'קישור']} />
+        <Insert words={key === 'admin_notice' ? ['שם', 'טלפון', 'אירוע', 'טיפול', 'מועד', 'כתובת', 'מחיר', 'קישור'] : ['שם', 'טיפול', 'מועד', 'כתובת', 'מחיר', 'קישור']} />
         <div class="split">
           <button>שמירה</button>
           <button class="ghost" name="reset" value="1">לנוסח המקורי</button>

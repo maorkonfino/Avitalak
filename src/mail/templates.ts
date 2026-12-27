@@ -1,4 +1,4 @@
-const DETAILS = 'טיפול: {{treatment}}\nמועד: {{when}}\nמחיר: {{price}}'
+const DETAILS = 'טיפול: {{treatment}}\nמועד: {{when}}\nכתובת: {{address}}\nמחיר: {{price}}'
 const SIGN = '\n\nאביטל'
 
 export const DEFAULT_TEMPLATES = {
@@ -25,7 +25,7 @@ export const DEFAULT_TEMPLATES = {
   freed: {
     label: 'תור התפנה (רשימת המתנה)',
     subject: 'התפנה תור',
-    body: `שלום {{name}},\n\nהתפנה מקום ב-{{when}} ({{treatment}}).\nהמקום נשמר לראשונה שקובעת: {{link}}${SIGN}`,
+    body: `שלום {{name}},\n\nהתפנה מקום ב-{{when}} ({{treatment}}).\nכתובת: {{address}}\nהמקום נשמר לראשונה שקובעת: {{link}}${SIGN}`,
   },
   admin_notice: {
     label: 'הודעה אלייך על שינוי',

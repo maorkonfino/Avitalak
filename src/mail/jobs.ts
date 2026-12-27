@@ -23,6 +23,7 @@ export async function notify(env: Env, kind: keyof typeof EVENTS, apptId: number
     treatment: a.treatment_name,
     when: formatHe(a.start_ms),
     price: price(a.price_ils),
+    address: a.address,
     link: `${env.SITE_URL}/account`,
     event: EVENTS[kind],
   }
@@ -49,12 +50,13 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
   if (startMs <= now) return
   const { date } = toLocal(startMs)
   const { results } = await env.DB.prepare(
-    `SELECT w.client_id, w.part, c.name AS client_name, c.email, t.* FROM waitlist w
+    `SELECT w.client_id, w.part, c.name AS client_name, c.email, t.*,
+       (SELECT text FROM addresses WHERE id = t.address_id) AS address FROM waitlist w
      JOIN clients c ON c.id = w.client_id JOIN treatments t ON t.id = w.treatment_id
      WHERE w.date <= ?1 AND coalesce(w.date_to, w.date) >= ?1 AND c.email IS NOT NULL AND t.active = 1 ORDER BY w.id LIMIT 80`,
   )
     .bind(date)
-    .all<Treatment & { client_id: number; part: Part; client_name: string; email: string }>()
+    .all<Treatment & { address: string; client_id: number; part: Part; client_name: string; email: string }>()
   if (!results.length) return
 
   const fits = await openSlotsFor(env.DB, results, date, now)
@@ -67,7 +69,7 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
     )
     if (!opened.length || mails.has(w.client_id)) continue
     const when = formatHe(opened.includes(startMs) ? startMs : opened[0]!)
-    const vars = { name: w.client_name, treatment: w.name, when, link: `${env.SITE_URL}/book/${w.id}?date=${date}` }
+    const vars = { name: w.client_name, treatment: w.name, address: w.address, when, link: `${env.SITE_URL}/book/${w.id}?date=${date}` }
     mails.set(w.client_id, {
       to: w.email,
       priority: 1,
@@ -124,6 +126,7 @@ export async function queueReminders(env: Env, now: number): Promise<void> {
         treatment: a.treatment_name,
         when: formatHe(a.start_ms),
         price: price(a.price_ils),
+        address: a.address,
         link: `${env.SITE_URL}/account`,
       }
       return {

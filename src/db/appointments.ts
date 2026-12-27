@@ -14,6 +14,8 @@ export type Appointment = {
   created_at: number
   updated_at: number
   note: string
+  /** Where it was booked to take place. */
+  address: string
   /** The start time the client approved arriving at. */
   confirmed_start: number | null
 }
@@ -37,8 +39,9 @@ export async function book(
   const gap = gapMin * MINUTE
   const row = await db
     .prepare(
-      `INSERT INTO appointments (client_id, treatment_id, treatment_name, price_ils, start_ms, end_ms, created_at, updated_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7
+      `INSERT INTO appointments (client_id, treatment_id, treatment_name, price_ils, start_ms, end_ms, created_at, updated_at, address)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7,
+         coalesce((SELECT a.text FROM treatments t JOIN addresses a ON a.id = t.address_id WHERE t.id = ?2), '')
        WHERE NOT EXISTS (SELECT 1 FROM appointments WHERE status = 'booked' AND start_ms < ?6 + ?8 AND end_ms + ?8 > ?5)
          AND (?9 = 0 OR (SELECT count(*) FROM appointments WHERE client_id = ?1 AND status = 'booked' AND start_ms > ?7) < ?9)
        RETURNING id`,

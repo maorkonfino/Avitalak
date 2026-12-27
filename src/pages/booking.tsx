@@ -3,6 +3,7 @@ import { requestCode, verifyCode } from '../auth/codes'
 import { requireUser } from '../auth/guard'
 import { startSession } from '../auth/session'
 import { takenInCalendar } from '../calendar/google'
+import { addressOf } from '../db/addresses'
 import { book } from '../db/appointments'
 import { getClientByEmail, normalizeEmail, upsertClientByEmail, type Client } from '../db/clients'
 import { isOpen, openSlots } from '../db/open'
@@ -40,11 +41,13 @@ async function picker(c: Context<App>, t: Treatment, opts: { date?: string; erro
   const date = opts.date && open.has(opts.date) ? opts.date : (open.keys().next().value ?? today)
   const user = c.get('user')
   const client = user ? await getClientByEmail(c.env.DB, user.email) : null
+  const address = await addressOf(c.env.DB, t.address_id)
   return c.html(
     <Layout title={t.name} user={user}>
       <section class="panel wide">
         <h1>{t.name}</h1>
         <p class="center">{duration(t.duration_min)} · {price(t.price_ils)}</p>
+        <p class="center">{address}</p>
         {t.description && <p class="pre">{t.description}</p>}
         {opts.error && <p class="error" role="alert">{opts.error}</p>}
         {opts.notice && <p class="notice" role="status">{opts.notice}</p>}
@@ -82,14 +85,14 @@ async function picker(c: Context<App>, t: Treatment, opts: { date?: string; erro
   )
 }
 
-function DetailsPage({ t, start, client, email, user, error }: {
-  t: Treatment; start: number; client: Client | null; email: string; user: App['Variables']['user']; error?: string
+function DetailsPage({ t, address, start, client, email, user, error }: {
+  t: Treatment; address: string; start: number; client: Client | null; email: string; user: App['Variables']['user']; error?: string
 }) {
   return (
     <Layout title="פרטים" user={user}>
       <section class="panel">
         <h1>הפרטים שלך</h1>
-        <p class="notice">{t.name} · {formatHe(start)} · {price(t.price_ils)}</p>
+        <p class="notice">{t.name} · {formatHe(start)} · {price(t.price_ils)}<br />{address}</p>
         {error && <p class="error" role="alert">{error}</p>}
         <form method="post" action={`/book/${t.id}/details`}>
           <input type="hidden" name="start" value={String(start)} />
@@ -122,7 +125,7 @@ booking.get('/book/:id/details', async (c) => {
   if (!(await isOpen(c.env.DB, t, start, Date.now()))) return picker(c, t, { error: TAKEN })
   const user = c.get('user')
   const client = user ? await getClientByEmail(c.env.DB, user.email) : null
-  return c.html(<DetailsPage t={t} start={start} client={client} email={user?.email ?? ''} user={user} />)
+  return c.html(<DetailsPage t={t} address={await addressOf(c.env.DB, t.address_id)} start={start} client={client} email={user?.email ?? ''} user={user} />)
 })
 
 /** Reads and checks the details form; the same fields come back with the code. */
@@ -178,7 +181,7 @@ booking.post('/book/:id/details', async (c) => {
   const user = c.get('user')
   if (d.error) {
     const client = user ? await getClientByEmail(c.env.DB, user.email) : null
-    return c.html(<DetailsPage t={t} start={d.start} client={client} email={d.email} user={user} error={d.error} />, 400)
+    return c.html(<DetailsPage t={t} address={await addressOf(c.env.DB, t.address_id)} start={d.start} client={client} email={d.email} user={user} error={d.error} />, 400)
   }
   if (!(await isOpen(c.env.DB, t, d.start, Date.now()))) return picker(c, t, { error: TAKEN })
   if (user) return complete(c, t, d)

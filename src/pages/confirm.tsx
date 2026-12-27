@@ -34,7 +34,7 @@ confirm.get('/confirm/:token', async (c) => {
     <Layout title="אישור הגעה" user={c.get('user')}>
       <section class="panel center">
         <h1>אישור הגעה</h1>
-        <p>{a.treatment_name}<br />{formatHe(a.start_ms)}</p>
+        <p>{a.treatment_name}<br />{formatHe(a.start_ms)}<br />{a.address}</p>
         {a.confirmed_start === a.start_ms ? (
           <p class="notice" role="status">ההגעה אושרה. נתראה!</p>
         ) : (

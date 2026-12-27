@@ -3,6 +3,7 @@ import {
   addCategory, comingByTreatment, COURSES, removeTreatment, deleteCategory, getTreatment, listCategories, listTreatments, moveCategory, renameCategory, saveTreatment,
   type Category, type Treatment,
 } from '../db/treatments'
+import { addAddress, deleteAddress, listAddresses, renameAddress, type Address } from '../db/addresses'
 import type { App } from '../env'
 import { duration, price } from '../lib/text'
 import { readForm, validName } from '../pages/forms'
@@ -12,7 +13,7 @@ export const treatmentAdmin = new Hono<App>()
 
 const WEEKDAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש']
 
-function Editor({ t, categories }: { t?: Treatment; categories: Category[] }) {
+function Editor({ t, categories, addresses }: { t?: Treatment; categories: Category[]; addresses: Address[] }) {
   const days = t?.days?.split(',') ?? []
   return (
     <form method="post" action="/admin/treatments" class="panel">
@@ -21,6 +22,11 @@ function Editor({ t, categories }: { t?: Treatment; categories: Category[] }) {
       <label>קטגוריה
         <select name="category">
           {categories.map((k) => <option value={k.key} selected={t?.category === k.key}>{k.name}</option>)}
+        </select>
+      </label>
+      <label>כתובת
+        <select name="address">
+          {addresses.map((x) => <option value={String(x.id)} selected={t?.address_id === x.id}>{x.text}</option>)}
         </select>
       </label>
       <div class="fields">
@@ -91,28 +97,60 @@ function Remove({ id, name, coming }: { id: number; name: string; coming: number
   )
 }
 
-type View = { edit?: Treatment; adding?: boolean; categories?: boolean; error?: string; status?: 400 }
+function Addresses({ addresses, used }: { addresses: Address[]; used: Set<number> }) {
+  return (
+    <section class="panel">
+      <h2>כתובת חדשה</h2>
+      <form method="post" action="/admin/addresses">
+        <label>כתובת<input name="text" required maxlength={100} /></label>
+        <button>הוספה</button>
+      </form>
+      <h2>הכתובות</h2>
+      <p class="muted">את הכתובת בוחרים בכל טיפול. שינוי כאן חל על תורים חדשים. אפשר למחוק רק כתובת שאין בה טיפולים.</p>
+      {addresses.map((x) => (
+        <div class="category">
+          <form method="post" action={`/admin/addresses/${x.id}`} class="row">
+            <input name="text" value={x.text} aria-label="כתובת" required maxlength={100} />
+            <button class="ghost">שמירה</button>
+          </form>
+          {!used.has(x.id) && addresses.length > 1 && (
+            <form method="post" action={`/admin/addresses/${x.id}/delete`}><button class="ghost">מחיקה</button></form>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+type View = { edit?: Treatment; adding?: boolean; categories?: boolean; addresses?: boolean; error?: string; status?: 400 }
 
 async function page(c: Context<App>, opts: View = {}) {
   const all = await listTreatments(c.env.DB, { includeHidden: true })
   const categories = await listCategories(c.env.DB)
+  const addresses = await listAddresses(c.env.DB)
   const coming = await comingByTreatment(c.env.DB, Date.now())
   return c.html(
     <AdminLayout title="טיפולים" user={c.get('user')} error={opts.error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
-      {opts.categories ? (
+      {opts.addresses ? (
+        <>
+          <Addresses addresses={addresses} used={new Set(all.map((t) => t.address_id))} />
+          <p class="center"><a href="/admin/treatments">חזרה לרשימה</a></p>
+        </>
+      ) : opts.categories ? (
         <>
           <Categories categories={categories} used={new Set(all.map((t) => t.category))} />
           <p class="center"><a href="/admin/treatments">חזרה לרשימה</a></p>
         </>
       ) : opts.edit || opts.adding ? (
         <>
-          <Editor t={opts.edit} categories={categories} />
+          <Editor t={opts.edit} categories={categories} addresses={addresses} />
         </>
       ) : (
         <>
           <p class="row">
             <a class="button" href="/admin/treatments?new=1">+ טיפול חדש</a>
             <a class="button ghost" href="/admin/treatments?categories=1">קטגוריות</a>
+            <a class="button ghost" href="/admin/treatments?addresses=1">כתובות</a>
           </p>
           {categories.map(({ key, name: label }) => (
             <>
@@ -138,7 +176,7 @@ async function page(c: Context<App>, opts: View = {}) {
 treatmentAdmin.get('/admin/treatments', async (c) => {
   const id = Number(c.req.query('id'))
   const edit = id ? ((await getTreatment(c.env.DB, id)) ?? undefined) : undefined
-  return page(c, { edit, adding: !!c.req.query('new'), categories: !!c.req.query('categories') })
+  return page(c, { edit, adding: !!c.req.query('new'), categories: !!c.req.query('categories'), addresses: !!c.req.query('addresses') })
 })
 
 const integer = (v: string, min: number, max: number) => (/^\d+$/.test(v) && Number(v) >= min && Number(v) <= max ? Number(v) : null)
@@ -152,6 +190,11 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
   if (!validName(name) || !(await listCategories(c.env.DB)).some((k) => k.key === category) || duration_min === null || price_ils === null) {
     return page(c, { adding: true, error: 'בדקי את השם, הקטגוריה, המשך (5 עד 600 דקות) והמחיר.', status: 400 })
   }
+  const addresses = await listAddresses(c.env.DB)
+  // A form without the field keeps the address the treatment has.
+  const chosen = f('address') || String((await getTreatment(c.env.DB, Number(f('id'))))?.address_id ?? addresses[0]!.id)
+  const address = addresses.find((x) => String(x.id) === chosen)
+  if (!address) return page(c, { adding: true, error: 'בחרי כתובת מהרשימה.', status: 400 })
   const days = WEEKDAYS.map((_, i) => i).filter((i) => f(`day${i}`) === 'on')
   await saveTreatment(c.env.DB, {
     id: Number(f('id')) || undefined,
@@ -163,6 +206,7 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
     sort: integer(f('sort'), 0, 100_000) ?? 999,
     active: f('active') === 'on' ? 1 : 0,
     days: days.length && days.length < 7 ? days.join(',') : null,
+    address_id: address.id,
   })
   return c.redirect('/admin/treatments?saved=1')
 })
@@ -202,4 +246,30 @@ treatmentAdmin.post('/admin/categories/:key/delete', async (c) => {
     return page(c, { categories: true, error: 'אפשר למחוק רק קטגוריה בלי טיפולים.', status: 400 })
   }
   return c.redirect('/admin/treatments?categories=1&saved=1')
+})
+
+const badAddress = (c: Context<App>, error: string) => page(c, { addresses: true, error, status: 400 })
+const addressText = async (c: Context<App>) => {
+  const text = (await readForm(c))('text')
+  return text && text.length <= 100 ? text : null
+}
+const NO_TEXT = 'צריך כתובת, עד 100 תווים.'
+
+treatmentAdmin.post('/admin/addresses', async (c) => {
+  const text = await addressText(c)
+  if (!text) return badAddress(c, NO_TEXT)
+  await addAddress(c.env.DB, text)
+  return c.redirect('/admin/treatments?addresses=1&saved=1')
+})
+
+treatmentAdmin.post('/admin/addresses/:id', async (c) => {
+  const text = await addressText(c)
+  if (!text) return badAddress(c, NO_TEXT)
+  await renameAddress(c.env.DB, Number(c.req.param('id')), text)
+  return c.redirect('/admin/treatments?addresses=1&saved=1')
+})
+
+treatmentAdmin.post('/admin/addresses/:id/delete', async (c) => {
+  if (!(await deleteAddress(c.env.DB, Number(c.req.param('id'))))) return badAddress(c, 'אפשר למחוק רק כתובת שאין בה טיפולים.')
+  return c.redirect('/admin/treatments?addresses=1&saved=1')
 })

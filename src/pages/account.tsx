@@ -107,7 +107,7 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
           {upcoming.map((a) => (
             <li>
               <strong>{a.treatment_name}</strong>
-              <p>{formatHe(a.start_ms)} · {price(a.price_ils)}</p>
+              <p>{formatHe(a.start_ms)} · {price(a.price_ils)}<br />{a.address}</p>
               {canClientChange(a.start_ms, now) ? (
                 <div class="row">
                   <a class="button ghost" href={`/account/${a.id}/move`}>שינוי מועד</a>

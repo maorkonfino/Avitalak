@@ -19,6 +19,7 @@ const eventOf = (id: string, a: Row) => ({
   status: 'confirmed',
   summary: `${a.client_name} · ${a.treatment_name}`,
   description: a.client_phone,
+  location: a.address,
   start: { dateTime: new Date(a.start_ms).toISOString() },
   end: { dateTime: new Date(a.end_ms).toISOString() },
   // "Free", so it does not come back as busy time and hold a slot after the appointment moved.
