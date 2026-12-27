@@ -8,6 +8,7 @@ import { insights } from './insights'
 import { messageAdmin } from './messages'
 import { systemAdmin } from './system'
 import { treatmentAdmin } from './treatments'
+import { waitlistAdmin } from './waitlist'
 
 export const admin = new Hono<App>()
 
@@ -21,3 +22,4 @@ admin.route('/', clientAdmin)
 admin.route('/', messageAdmin)
 admin.route('/', systemAdmin)
 admin.route('/', insights)
+admin.route('/', waitlistAdmin)

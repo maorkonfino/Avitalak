@@ -11,6 +11,7 @@ import { getTreatment, type Treatment } from '../db/treatments'
 import type { App } from '../env'
 import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
+import { isPart, MAX_RANGE_DAYS, PARTS } from '../lib/waitlist'
 import { notify, sendSoon, tooManyChanges } from '../mail/jobs'
 import { clientIp, localPath, readForm, validDate, validEmail, validName, validPhone } from './forms'
 import { Layout } from './layout'
@@ -51,7 +52,11 @@ async function picker(c: Context<App>, t: Treatment, opts: { date?: string; erro
           {user ? (
             <form method="post" action="/waitlist">
               <input type="hidden" name="treatment" value={String(t.id)} />
-              <label>תאריך<input type="date" name="date" min={today} max={addDays(today, horizonDays)} required /></label>
+              <label>מתאריך<input type="date" name="date" min={today} max={addDays(today, horizonDays)} required /></label>
+              <label>עד תאריך (לא חובה)<input type="date" name="dateTo" min={today} max={addDays(today, horizonDays)} /></label>
+              <label>באיזו שעה נוח לך
+                <select name="part">{Object.entries(PARTS).map(([key, p]) => <option value={key}>{p.label}</option>)}</select>
+              </label>
               {!client && (
                 <>
                   <label>שם מלא<input name="name" autocomplete="name" required maxlength={80} /></label>
@@ -147,7 +152,7 @@ async function complete(c: Context<App>, t: Treatment, d: Details) {
     const free = await isOpen(c.env.DB, t, d.start, Date.now())
     return picker(c, t, { error: free ? TOO_MANY : TAKEN, date: toLocal(d.start).date })
   }
-  await c.env.DB.prepare('DELETE FROM waitlist WHERE client_id = ? AND treatment_id = ? AND date = ?')
+  await c.env.DB.prepare('DELETE FROM waitlist WHERE client_id = ?1 AND treatment_id = ?2 AND date <= ?3 AND coalesce(date_to, date) >= ?3')
     .bind(client.id, t.id, toLocal(d.start).date)
     .run()
   await notify(c.env, 'booked', id, true)
@@ -207,16 +212,22 @@ booking.post('/waitlist', requireUser, async (c) => {
   const today = toLocal(Date.now()).date
   const { horizonDays } = await getSettings(c.env.DB)
   if (!validDate(date) || date < today || date > addDays(today, horizonDays)) return picker(c, t, { error: 'בחרי תאריך קרוב.' })
+  const dateTo = f('dateTo') || date
+  if (!validDate(dateTo) || dateTo < date || dateTo > addDays(date, MAX_RANGE_DAYS)) {
+    return picker(c, t, { error: `טווח התאריכים צריך להיות עד ${MAX_RANGE_DAYS} ימים.` })
+  }
+  const part = isPart(f('part')) ? f('part') : 'any'
   let client = await getClientByEmail(c.env.DB, user.email)
   if (!client) {
     if (!validName(f('name')) || !validPhone(f('phone'))) return picker(c, t, { error: 'חסרים שם או טלפון.' })
     client = await upsertClientByEmail(c.env.DB, { email: user.email, name: f('name'), phone: f('phone') })
   }
   const added = await c.env.DB.prepare(
-    `INSERT OR IGNORE INTO waitlist (client_id, treatment_id, date, created_at)
-     SELECT ?1, ?2, ?3, ?4 WHERE (SELECT count(*) FROM waitlist WHERE client_id = ?1 AND date >= ?5) < ?6`,
+    `INSERT INTO waitlist (client_id, treatment_id, date, created_at, date_to, part)
+     SELECT ?1, ?2, ?3, ?4, ?7, ?8 WHERE (SELECT count(*) FROM waitlist WHERE client_id = ?1 AND coalesce(date_to, date) >= ?5) < ?6
+     ON CONFLICT (client_id, treatment_id, date) DO UPDATE SET date_to = excluded.date_to, part = excluded.part`,
   )
-    .bind(client.id, t.id, date, Date.now(), today, MAX_WAITING)
+    .bind(client.id, t.id, date, Date.now(), today, MAX_WAITING, dateTo, part)
     .run()
   if (!added.meta.changes) {
     const already = await c.env.DB.prepare('SELECT 1 AS x FROM waitlist WHERE client_id = ? AND treatment_id = ? AND date = ?')

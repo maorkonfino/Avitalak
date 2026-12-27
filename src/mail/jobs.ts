@@ -6,6 +6,7 @@ import type { Treatment } from '../db/treatments'
 import type { App, Env } from '../env'
 import { price } from '../lib/text'
 import { addDays, formatHe, toLocal, toUtc } from '../lib/time'
+import { inPart, type Part } from '../lib/waitlist'
 import { enqueue, flush, type Mail } from './outbox'
 import { fill, getTemplate, render } from './templates'
 
@@ -33,7 +34,7 @@ export async function notify(env: Env, kind: keyof typeof EVENTS, apptId: number
 }
 
 /**
- * Tells everyone waiting for that date, if their treatment now fits somewhere in it.
+ * Tells everyone waiting for that date, if their treatment now fits at the part of the day they asked for.
  * The number of queries does not grow with the waiting list (the free plan allows 50 a request).
  */
 export async function onFreed(env: Env, startMs: number): Promise<void> {
@@ -41,19 +42,19 @@ export async function onFreed(env: Env, startMs: number): Promise<void> {
   if (startMs <= now) return
   const { date } = toLocal(startMs)
   const { results } = await env.DB.prepare(
-    `SELECT w.client_id, c.name AS client_name, c.email, t.* FROM waitlist w
+    `SELECT w.client_id, w.part, c.name AS client_name, c.email, t.* FROM waitlist w
      JOIN clients c ON c.id = w.client_id JOIN treatments t ON t.id = w.treatment_id
-     WHERE w.date = ? AND c.email IS NOT NULL AND t.active = 1 ORDER BY w.id LIMIT 80`,
+     WHERE w.date <= ?1 AND coalesce(w.date_to, w.date) >= ?1 AND c.email IS NOT NULL AND t.active = 1 ORDER BY w.id LIMIT 80`,
   )
     .bind(date)
-    .all<Treatment & { client_id: number; client_name: string; email: string }>()
+    .all<Treatment & { client_id: number; part: Part; client_name: string; email: string }>()
   if (!results.length) return
 
   const fits = await openSlotsFor(env.DB, results, date, now)
   const template = await getTemplate(env.DB, 'freed')
   const mails = new Map<number, Mail>()
   for (const w of results) {
-    if (!fits.has(w.id) || mails.has(w.client_id)) continue
+    if (!fits.get(w.id)?.some((s) => inPart(s, w.part)) || mails.has(w.client_id)) continue
     const vars = { name: w.client_name, treatment: w.name, when: formatHe(startMs), link: `${env.SITE_URL}/book/${w.id}?date=${date}` }
     mails.set(w.client_id, {
       to: w.email,

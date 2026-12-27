@@ -5,43 +5,13 @@ import { between } from '../db/appointments'
 import { blocksBetween } from '../db/blocks'
 import { getSettings } from '../db/schedule'
 import type { App, Env } from '../env'
-import { waLink } from '../lib/text'
 import { formatHe, toLocal } from '../lib/time'
 import { readForm } from '../pages/forms'
-import { AdminLayout, shortDate } from './layout'
+import { AdminLayout } from './layout'
 
 export const systemAdmin = new Hono<App>()
 
 export const feedToken = async (env: Env) => (await hmac(env.SESSION_SECRET, 'calendar-feed')).slice(0, 40)
-
-systemAdmin.get('/admin/waitlist', async (c) => {
-  const { results } = await c.env.DB.prepare(
-    `SELECT w.id, w.date, t.name AS treatment, c.name, c.phone FROM waitlist w
-     JOIN clients c ON c.id = w.client_id JOIN treatments t ON t.id = w.treatment_id
-     WHERE w.date >= ? ORDER BY w.date, w.id LIMIT 200`,
-  )
-    .bind(toLocal(Date.now()).date)
-    .all<{ id: number; date: string; treatment: string; name: string; phone: string }>()
-  return c.html(
-    <AdminLayout title="המתנה" user={c.get('user')}>
-      {results.length === 0 && <p>אין ממתינות.</p>}
-      <ul class="list">
-        {results.map((w) => (
-          <li class="row">
-            <span>{shortDate(w.date)} · {w.name} · {w.treatment}</span>
-            <a href={waLink(w.phone, `היי ${w.name}, התפנה מקום ב-${shortDate(w.date)}: `)}>וואטסאפ</a>
-            <form method="post" action={`/admin/waitlist/${w.id}/remove`}><button class="ghost">הסרה</button></form>
-          </li>
-        ))}
-      </ul>
-    </AdminLayout>,
-  )
-})
-
-systemAdmin.post('/admin/waitlist/:id/remove', async (c) => {
-  await c.env.DB.prepare('DELETE FROM waitlist WHERE id = ?').bind(Number(c.req.param('id'))).run()
-  return c.redirect('/admin/waitlist')
-})
 
 const FIELDS = [
   { key: 'slotStep', label: 'מרווח בין שעות מוצעות (דקות)', min: 5, max: 60 },

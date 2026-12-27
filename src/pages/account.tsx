@@ -91,8 +91,8 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
   const offered = new Set((await listTreatments(c.env.DB)).map((t) => t.id))
   const waiting = client
     ? (await c.env.DB.prepare(
-        `SELECT w.id, w.date, t.name FROM waitlist w JOIN treatments t ON t.id = w.treatment_id WHERE w.client_id = ? AND w.date >= ? ORDER BY w.date`,
-      ).bind(client.id, toLocal(now).date).all<{ id: number; date: string; name: string }>()).results
+        `SELECT w.id, w.date, w.date_to, t.name FROM waitlist w JOIN treatments t ON t.id = w.treatment_id WHERE w.client_id = ? AND coalesce(w.date_to, w.date) >= ? ORDER BY w.date`,
+      ).bind(client.id, toLocal(now).date).all<{ id: number; date: string; date_to: string | null; name: string }>()).results
     : []
   const done = DONE[c.req.query('done') ?? '']
   return c.html(
@@ -130,7 +130,7 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
             <ul class="list">
               {waiting.map((w) => (
                 <li class="row">
-                  <span>{w.name}, {w.date.split('-').reverse().join('.')}</span>
+                  <span>{w.name}, {shortDate(w.date)}{w.date_to && w.date_to !== w.date && ` עד ${shortDate(w.date_to)}`}</span>
                   <form method="post" action={`/account/waitlist/${w.id}/remove`}><button class="ghost">הסרה</button></form>
                 </li>
               ))}
