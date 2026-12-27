@@ -5,6 +5,8 @@ export type SlotInput = {
   date: string
   durationMin: number
   treatmentDays: number[] | null
+  /** The clinic the treatment is given in. */
+  addressId?: number
   weekly: Interval[][]
   overrides: Override[]
   busy: { start_ms: number; end_ms: number }[]
@@ -17,7 +19,7 @@ export type SlotInput = {
 const MINUTE = 60_000
 
 export function slotsFor(input: SlotInput): number[] {
-  const { date, durationMin, treatmentDays, weekly, overrides, busy, settings, now, admin } = input
+  const { date, durationMin, treatmentDays, addressId, weekly, overrides, busy, settings, now, admin } = input
   const today = toLocal(now).date
   if (!admin && (date < today || date > addDays(today, settings.horizonDays))) return []
 
@@ -26,8 +28,11 @@ export function slotsFor(input: SlotInput): number[] {
 
   const forDay = overrides.filter((o) => o.date === date)
   if (forDay.some((o) => o.closed)) return []
-  const special = forDay.flatMap((o) => (o.start != null && o.end != null ? [{ start: o.start, end: o.end }] : []))
-  const open = special.length ? special : (weekly[weekday] ?? [])
+  const special = forDay.flatMap((o) => (o.start != null && o.end != null ? [{ start: o.start, end: o.end, address: o.address }] : []))
+  // Special hours replace the whole day, for both clinics: she can only be where they say.
+  const open = (special.length ? special : (weekly[weekday] ?? [])).filter(
+    (i) => i.address === undefined || addressId === undefined || i.address === addressId,
+  )
 
   const earliest = admin ? -Infinity : now + settings.noticeHours * 60 * MINUTE
   const gap = settings.gapMin * MINUTE

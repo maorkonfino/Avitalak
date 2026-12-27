@@ -55,7 +55,8 @@ export async function move(db: D1Database, id: number, startMs: number, gapMin: 
   const gap = gapMin * MINUTE
   const { meta } = await db
     .prepare(
-      `UPDATE appointments SET start_ms = ?2, end_ms = ?2 + (end_ms - start_ms), updated_at = ?3
+      `UPDATE appointments SET start_ms = ?2, end_ms = ?2 + (end_ms - start_ms), updated_at = ?3,
+         address = coalesce((SELECT a.text FROM treatments t JOIN addresses a ON a.id = t.address_id WHERE t.id = appointments.treatment_id), address)
        WHERE id = ?1 AND status = 'booked' AND NOT EXISTS (
          SELECT 1 FROM appointments o WHERE o.id != ?1 AND o.status = 'booked'
            AND o.start_ms < ?2 + (appointments.end_ms - appointments.start_ms) + ?4 AND o.end_ms + ?4 > ?2)`,

@@ -29,7 +29,7 @@ describe('seeded content', () => {
     expect(await getSettings(env.DB)).toEqual({ slotStep: 15, horizonDays: 60, noticeHours: 24, gapMin: 0 })
     const { weekly, overrides } = await getHours(env.DB, '2027-01-01', '2027-01-31')
     expect(weekly).toHaveLength(7)
-    expect(weekly[0]).toEqual([{ start: 540, end: 1080 }])
+    expect(weekly[0]).toMatchObject([{ start: 540, end: 1080 }])
     expect(weekly[5]).toEqual([])
     expect(overrides).toEqual([])
   })

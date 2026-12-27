@@ -50,13 +50,13 @@ describe('the list of closed dates', () => {
     expect(await rows()).toEqual([
       `${he(day(10))} – ${he(day(28))}: סגור`,
       `${he(day(30))}: סגור`,
-      `${he(day(31))}: פתוח 10:00–14:00`,
+      `${he(day(31))}: פתוח 10:00–14:00 · שוהם`,
     ])
   })
 
   it('removes the whole range at once, and nothing else', async () => {
     expect(await list()).toContain(`name="from" value="${day(10)}"`)
     await post('/admin/hours/override/remove', { from: day(10), to: day(28) }, owner)
-    expect(await rows()).toEqual([`${he(day(30))}: סגור`, `${he(day(31))}: פתוח 10:00–14:00`])
+    expect(await rows()).toEqual([`${he(day(30))}: סגור`, `${he(day(31))}: פתוח 10:00–14:00 · שוהם`])
   })
 })

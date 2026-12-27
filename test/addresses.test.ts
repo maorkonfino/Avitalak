@@ -16,6 +16,8 @@ const edit = (address: string) =>
 
 beforeAll(async () => {
   owner = await signIn('owner@example.com')
+  // The treatment is moved to the second clinic below, which is open at the same times in this test.
+  await env.DB.exec('INSERT INTO weekly_hours (weekday, start_min, end_min, address_id) SELECT weekday, start_min, end_min, 2 FROM weekly_hours')
   const from = addDays(toLocal(Date.now()).date, 3)
   start = [...(await openSlots(env.DB, (await getTreatment(env.DB, 3))!, from, addDays(from, 14), Date.now()))][0]![1][0]!
 })

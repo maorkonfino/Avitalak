@@ -110,7 +110,7 @@ describe('hours', () => {
   it('replaces the weekly hours, with a break', async () => {
     await post('/admin/hours/weekly', { s0a: '09:00', e0a: '13:00', s0b: '14:00', e0b: '18:00' }, owner)
     const { weekly } = await getHours(env.DB, date, date)
-    expect(weekly[0]).toEqual([{ start: 540, end: 780 }, { start: 840, end: 1080 }])
+    expect(weekly[0]).toMatchObject([{ start: 540, end: 780 }, { start: 840, end: 1080 }])
     expect(weekly[1]).toEqual([])
     await env.DB.exec('DELETE FROM weekly_hours')
     await env.DB.exec('INSERT INTO weekly_hours (weekday, start_min, end_min) VALUES (0,540,1080),(1,540,1080),(2,540,1080),(3,540,1080),(4,540,1080)')
@@ -121,6 +121,6 @@ describe('hours', () => {
     [{ s0a: '09:00' }],
   ])('rejects the hours %o', async (fields) => {
     expect((await post('/admin/hours/weekly', fields, owner)).status).toBe(400)
-    expect((await getHours(env.DB, date, date)).weekly[0]).toEqual([{ start: 540, end: 1080 }])
+    expect((await getHours(env.DB, date, date)).weekly[0]).toMatchObject([{ start: 540, end: 1080 }])
   })
 })

@@ -26,5 +26,11 @@ export async function deleteAddress(db: D1Database, id: number): Promise<boolean
     )
     .bind(id)
     .run()
+  if (meta.changes) {
+    await db.batch([
+      db.prepare('DELETE FROM weekly_hours WHERE address_id = ?').bind(id),
+      db.prepare('DELETE FROM overrides WHERE address_id = ?').bind(id),
+    ])
+  }
   return meta.changes > 0
 }

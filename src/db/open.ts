@@ -28,7 +28,7 @@ export async function openSlots(
   const treatmentDays = treatment.days ? treatment.days.split(',').map(Number) : null
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const slots = slotsFor({
-      date, durationMin: treatment.duration_min, treatmentDays, weekly, overrides, busy, settings, now, admin: opts.admin,
+      date, durationMin: treatment.duration_min, addressId: treatment.address_id, treatmentDays, weekly, overrides, busy, settings, now, admin: opts.admin,
     })
     if (slots.length) result.set(date, slots)
   }
@@ -43,7 +43,7 @@ export async function openSlotsFor(db: D1Database, treatments: Treatment[], date
   const fits = new Map<number, number[]>()
   for (const t of new Map(treatments.map((t) => [t.id, t])).values()) {
     const treatmentDays = t.days ? t.days.split(',').map(Number) : null
-    const slots = slotsFor({ date, durationMin: t.duration_min, treatmentDays, weekly, overrides, busy, settings, now })
+    const slots = slotsFor({ date, durationMin: t.duration_min, addressId: t.address_id, treatmentDays, weekly, overrides, busy, settings, now })
     if (slots.length) fits.set(t.id, slots)
   }
   return fits
@@ -68,7 +68,7 @@ export async function matchTimes(db: D1Database, wishes: Wish[], now: number, li
     const treatmentDays = t.days ? t.days.split(',').map(Number) : null
     const found: number[] = []
     for (let date = start < today ? today : start; date <= end && found.length < limit; date = addDays(date, 1)) {
-      const slots = slotsFor({ date, durationMin: t.duration_min, treatmentDays, weekly, overrides, busy, settings, now, admin: true })
+      const slots = slotsFor({ date, durationMin: t.duration_min, addressId: t.address_id, treatmentDays, weekly, overrides, busy, settings, now, admin: true })
       found.push(...slots.filter((s) => s > now && inPart(s, part)))
     }
     return found.length > limit ? found.slice(0, limit) : found
