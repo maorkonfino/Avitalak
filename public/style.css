@@ -226,3 +226,8 @@ button.chip { background: #fff; color: var(--ink); border-color: var(--line); pa
 .action > summary::-webkit-details-marker { display: none; }
 .action form > button { display: block; width: 100%; }
 .split > .button { padding-inline: .3rem; white-space: nowrap; }
+.cal-appt.confirmed { border-color: var(--ok); }
+.template { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1.1rem; margin-bottom: .75rem; }
+.template h3 { margin: 0 0 .25rem; font-size: 1.05rem; font-weight: 600; }
+.template p { margin: .25rem 0; font-size: .95rem; overflow-wrap: anywhere; }
+.template .button { padding: .3rem 1.1rem; margin-top: .4rem; }

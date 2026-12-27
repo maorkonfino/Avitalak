@@ -8,6 +8,7 @@ import { cleanUp, queueReminders } from './mail/jobs'
 import { flush } from './mail/outbox'
 import { account } from './pages/account'
 import { booking } from './pages/booking'
+import { confirm } from './pages/confirm'
 import { gmailConnect } from './pages/gmail'
 import { publicPages } from './pages/public'
 import { unsubscribe } from './pages/unsubscribe'
@@ -30,6 +31,7 @@ app.route('/', booking)
 app.route('/', account)
 app.route('/', admin)
 app.route('/', unsubscribe)
+app.route('/', confirm)
 app.route('/', gmailConnect)
 
 export default {

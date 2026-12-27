@@ -30,11 +30,14 @@ function preview() {
   $('count').textContent = ticked().length ? `נבחרו ${ticked().length}` : ''
 }
 
-$('find').addEventListener('input', (event) => {
-  const wanted = event.target.value.trim()
-  for (const row of document.querySelectorAll('.people li')) row.hidden = !row.querySelector('span').textContent.includes(wanted)
-})
-// Enter in the search box must not send the message.
-$('find').addEventListener('keydown', (event) => event.key === 'Enter' && event.preventDefault())
-document.querySelector('.compose').addEventListener('input', preview)
-preview()
+// The page that edits one automatic message has the insert buttons only.
+if ($('find')) {
+  $('find').addEventListener('input', (event) => {
+    const wanted = event.target.value.trim()
+    for (const row of document.querySelectorAll('.people li')) row.hidden = !row.querySelector('span').textContent.includes(wanted)
+  })
+  // Enter in the search box must not send the message.
+  $('find').addEventListener('keydown', (event) => event.key === 'Enter' && event.preventDefault())
+  document.querySelector('.compose').addEventListener('input', preview)
+  preview()
+}

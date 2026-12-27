@@ -95,23 +95,16 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
           <form method="post" action="/admin/messages/retry"><button class="ghost">לנסות שוב</button></form>
         </section>
       )}
-      <section class="panel">
+      <section>
         <h2>ההודעות האוטומטיות</h2>
         <p class="muted">נשלחות לבד. המילים בסוגריים, כמו {'{שם}'}, מתחלפות בפרטים של כל תור.</p>
         {keys.map((key, i) => (
-          <details>
-            <summary>{DEFAULT_TEMPLATES[key].label}</summary>
-            <form method="post" action="/admin/messages/template">
-              <input type="hidden" name="key" value={key} />
-              <label>נושא<input name="subject" value={toWords(texts[i]!.subject)} maxlength={150} /></label>
-              <label>תוכן<textarea name="body" maxlength={4000}>{toWords(texts[i]!.body)}</textarea></label>
-              <Insert words={key === 'admin_notice' ? ['שם', 'טלפון', 'אירוע', 'טיפול', 'מועד', 'מחיר', 'קישור'] : ['שם', 'טיפול', 'מועד', 'מחיר', 'קישור']} />
-              <div class="split">
-                <button>שמירה</button>
-                <button class="ghost" name="reset" value="1">לנוסח המקורי</button>
-              </div>
-            </form>
-          </details>
+          <article class="template">
+            <h3>{DEFAULT_TEMPLATES[key].label}</h3>
+            <p><strong>{toWords(texts[i]!.subject)}</strong></p>
+            <p class="pre">{toWords(texts[i]!.body)}</p>
+            <a class="button ghost" href={`/admin/messages/template/${key}`} aria-label={`עריכה: ${DEFAULT_TEMPLATES[key].label}`}>עריכה</a>
+          </article>
         ))}
       </section>
       <script src="/messages.js" defer />
@@ -160,13 +153,43 @@ messageAdmin.post('/admin/messages', async (c) => {
   return c.redirect(back(meta.changes ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אף אחת לא אישרה לקבל הודעות, או שאין דוא״ל.'))
 })
 
+async function editor(c: Context<App>, key: TemplateKey, error?: string, status: 200 | 400 = 200) {
+  const text = await getTemplate(c.env.DB, key)
+  return c.html(
+    <AdminLayout title="הודעות" user={c.get('user')} error={error}>
+      <form method="post" action="/admin/messages/template" class="card-form">
+        <h2>{DEFAULT_TEMPLATES[key].label}</h2>
+        <input type="hidden" name="key" value={key} />
+        <label>נושא<input name="subject" value={toWords(text.subject)} maxlength={150} /></label>
+        <label>תוכן<textarea name="body" maxlength={4000} rows={10}>{toWords(text.body)}</textarea></label>
+        {key === 'reminder' && <p class="muted">כפתור "אישור הגעה" נוסף לבד בסוף ההודעה.</p>}
+        <Insert words={key === 'admin_notice' ? ['שם', 'טלפון', 'אירוע', 'טיפול', 'מועד', 'מחיר', 'קישור'] : ['שם', 'טיפול', 'מועד', 'מחיר', 'קישור']} />
+        <div class="split">
+          <button>שמירה</button>
+          <button class="ghost" name="reset" value="1">לנוסח המקורי</button>
+        </div>
+      </form>
+      <p class="center"><a href="/admin/messages">חזרה להודעות</a></p>
+      <script src="/messages.js" defer />
+    </AdminLayout>,
+    status,
+  )
+}
+
+const isKey = (key: string): key is TemplateKey => Object.hasOwn(DEFAULT_TEMPLATES, key)
+
+messageAdmin.get('/admin/messages/template/:key', (c) => {
+  const key = c.req.param('key')
+  return isKey(key) ? editor(c, key) : c.notFound()
+})
+
 messageAdmin.post('/admin/messages/template', async (c) => {
   const f = await readForm(c)
   const key = f('key')
-  if (!(key in DEFAULT_TEMPLATES)) return c.notFound()
+  if (!isKey(key)) return c.notFound()
   if (f('reset')) await c.env.DB.prepare('DELETE FROM templates WHERE key = ?').bind(key).run()
   else {
-    if (!f('subject') || !f('body')) return page(c, blank, 'חסרים נושא או תוכן.', 400)
+    if (!f('subject') || !f('body')) return editor(c, key, 'חסרים נושא או תוכן.', 400)
     await c.env.DB.prepare(
       'INSERT INTO templates (key, subject, body) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET subject = ?2, body = ?3',
     )

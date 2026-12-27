@@ -105,6 +105,17 @@ describe('sending from her Gmail', () => {
     for (const line of head.split('\r\n')) expect(line.length).toBeLessThanOrEqual(76)
     expect(utf8(body.replace(/\r\n/g, ''))).toBe('שלום דנה\nנתראה')
   })
+  it('sends the approve button as formatted text beside the plain one', async () => {
+    await connect()
+    await enqueue(env.DB, [{ to: 'dana@x.com', subject: 's', body: 'שלום\nלאישור הגעה: https://x.test/confirm/1-ab', priority: 1 }])
+    await flush(env, Date.now())
+    const { mime } = sent[0]!
+    expect(mime).toContain('multipart/alternative')
+    const parts = mime.split(/--avitalak-part(?:--)?\r\n/).slice(1, 3)
+    expect(parts[0]).toContain('text/plain')
+    expect(parts[1]).toContain('text/html')
+    expect(utf8(parts[1]!.split('\r\n\r\n')[1]!.replace(/\r\n/g, ''))).toContain('>אישור הגעה</a>')
+  })
   it('keeps the message queued while Gmail is busy', async () => {
     await connect()
     await queue()

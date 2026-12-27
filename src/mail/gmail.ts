@@ -1,4 +1,5 @@
 import type { Env } from '../env'
+import { htmlFor } from './html'
 import { RetryLater } from './resend'
 
 /*
@@ -65,19 +66,27 @@ function encodedWords(text: string): string {
   return chunks.map((chunk) => `=?UTF-8?B?${toBase64(encoder.encode(chunk))}?=`).join('\r\n ')
 }
 
-function mime(from: string, mail: { to: string; subject: string; body: string }): string {
-  const bytes = encoder.encode(mail.body)
+const PART = 'avitalak-part'
+
+/** A part's headers, an empty line and its text in base64. */
+function textPart(type: string, text: string): string[] {
+  const bytes = encoder.encode(text)
   let body = ''
   for (let i = 0; i < bytes.length; i += 57) body += `${toBase64(bytes.subarray(i, i + 57))}\r\n`
+  return [`Content-Type: ${type}; charset=UTF-8`, 'Content-Transfer-Encoding: base64', '', body]
+}
+
+function mime(from: string, mail: { to: string; subject: string; body: string }): string {
+  const html = htmlFor(mail.body)
+  const plain = textPart('text/plain', mail.body)
   return [
     `From: Avital <${from}>`,
     `To: ${mail.to.replace(/[\r\n]/g, '')}`,
     `Subject: ${encodedWords(mail.subject)}`,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    body,
+    ...(html
+      ? [`Content-Type: multipart/alternative; boundary="${PART}"`, '', `--${PART}`, ...plain, `--${PART}`, ...textPart('text/html', html), `--${PART}--`, '']
+      : plain),
   ].join('\r\n')
 }
 

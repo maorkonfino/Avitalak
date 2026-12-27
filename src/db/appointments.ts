@@ -14,6 +14,8 @@ export type Appointment = {
   created_at: number
   updated_at: number
   note: string
+  /** The start time the client approved arriving at. */
+  confirmed_start: number | null
 }
 
 export type AppointmentWithClient = Appointment & { client_name: string; client_phone: string; client_email: string | null }

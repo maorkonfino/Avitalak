@@ -7,6 +7,8 @@ import type { App, Env } from '../env'
 import { price } from '../lib/text'
 import { addDays, formatHe, toLocal, toUtc } from '../lib/time'
 import { inPart, type Part } from '../lib/waitlist'
+import { confirmToken } from './confirm'
+import { approvalLine } from './html'
 import { enqueue, flush, type Mail } from './outbox'
 import { fill, getTemplate, render } from './templates'
 
@@ -113,9 +115,10 @@ export async function queueReminders(env: Env, now: number): Promise<void> {
   )
   if (!due.length) return
   const template = await getTemplate(env.DB, 'reminder')
+  const tokens = await Promise.all(due.map((a) => confirmToken(env, a)))
   await enqueue(
     env.DB,
-    due.map((a) => {
+    due.map((a, i) => {
       const vars = {
         name: a.client_name,
         treatment: a.treatment_name,
@@ -128,7 +131,8 @@ export async function queueReminders(env: Env, now: number): Promise<void> {
         priority: 1,
         dedupeKey: `reminder:${a.id}:${a.start_ms}`,
         subject: fill(template.subject, vars),
-        body: fill(template.body, vars),
+        // Added here rather than in the template, so wording she changed still gets the button.
+        body: `${fill(template.body, vars)}\n\n${approvalLine(`${env.SITE_URL}/confirm/${tokens[i]}`)}`,
       }
     }),
   )

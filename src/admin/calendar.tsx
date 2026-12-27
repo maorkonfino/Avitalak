@@ -168,6 +168,11 @@ async function detail(c: Context<App>, error?: string, status: 200 | 409 = 200) 
       <section class="panel">
         <h2><a href={`/admin/clients/${a.client_id}`}>{a.client_name}</a></h2>
         <p>{a.treatment_name} · {price(a.price_ils)}<br />{formatHe(a.start_ms)} {STATUS[a.status]}</p>
+        {a.status === 'booked' && !started(a) && (
+          a.confirmed_start === a.start_ms
+            ? <p class="notice">✓ אישרה הגעה</p>
+            : <p class="muted center">עדיין לא אישרה הגעה</p>
+        )}
         <div class="split">
           <a class="button" href={waLink(a.client_phone, `היי ${a.client_name}, לגבי התור שלך ב-${formatHe(a.start_ms)}: `)}>וואטסאפ</a>
           <a class="button ghost" href={`tel:${a.client_phone}`}>{a.client_phone}</a>
