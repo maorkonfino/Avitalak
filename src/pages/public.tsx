@@ -1,4 +1,5 @@
 import { Hono } from 'hono'
+import { photos, type Slot } from '../db/photos'
 import { CATEGORIES, listTreatments, type Treatment } from '../db/treatments'
 import type { App } from '../env'
 import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
@@ -44,10 +45,10 @@ function Row({ t }: { t: Treatment }) {
   )
 }
 
-function About() {
+function About({ photo }: { photo: string }) {
   return (
     <section class="about">
-      <img src="/avital-photo.avif" alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
+      <img src={photo} alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
       <div class="about-text">
         <h2>נעים להכיר,</h2>
         <p>אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.</p>
@@ -69,10 +70,12 @@ const PICTURED = ['brows', 'lashes', 'nails']
 publicPages.get('/', async (c) => {
   const treatments = (await listTreatments(c.env.DB)).filter((t) => t.category !== 'courses')
   const tabs = Object.entries(CATEGORIES).filter(([key]) => key !== 'courses')
+  const photo = await photos(c.env.DB)
+  const gallery = [1, 2, 3, 4].map((n) => `gallery-${n}` as Slot)
   return c.html(
     <Layout title="דף בית" user={c.get('user')}>
       <section class="hero">
-        <img src="/photos/hero.jpg" alt="" width="1200" height="800" />
+        <img src={photo.src('hero')} alt="" width="1200" height="800" />
         <h1>גבות, ריסים וציפורניים במראה טבעי</h1>
         <p>אביטל אברמוב קונפינו · עלי זהב</p>
         <p class="row">
@@ -87,7 +90,7 @@ publicPages.get('/', async (c) => {
           {tabs.map(([key, label]) => (
             <label class={PICTURED.includes(key) ? 'pictured' : ''}>
               <input type="radio" name="cat" id={`cat-${key}`} checked={key === 'brows'} />
-              {PICTURED.includes(key) && <img src={`/photos/${key}.jpg`} alt="" width="500" height="500" />}
+              {PICTURED.includes(key) && <img src={photo.src(key as Slot)} alt="" width="500" height="500" />}
               {label}
             </label>
           ))}
@@ -100,13 +103,13 @@ publicPages.get('/', async (c) => {
         <a class="button" href={waLink(CONTACT.phone, 'היי אביטל, אשמח לפרטים על חבילת המיקרובליידינג')}>לפרטים בוואטסאפ</a>
       </section>
       <section class="gallery">
-        <h2>השראה</h2>
+        <h2>{gallery.every(photo.isOwn) ? 'העבודות שלי' : 'השראה'}</h2>
         <div>
-          {[1, 2, 3, 4].map((n) => <img src={`/photos/gallery-${n}.jpg`} alt="" width="700" height="700" loading="lazy" />)}
+          {gallery.map((slot) => <img src={photo.src(slot)} alt="" width="700" height="700" loading="lazy" />)}
         </div>
       </section>
       <section class="about intro">
-        <img src="/avital-photo.avif" alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
+        <img src={photo.src('portrait')} alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
         <div class="about-text">
           <h2>נעים להכיר,</h2>
           <p>אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.</p>
@@ -135,13 +138,30 @@ publicPages.get('/courses', async (c) => {
   )
 })
 
-publicPages.get('/about', (c) =>
+publicPages.get('/about', async (c) =>
   c.html(
     <Layout title="עלי" user={c.get('user')}>
-      <About />
+      <About photo={(await photos(c.env.DB)).src('portrait')} />
     </Layout>,
   ),
 )
+
+publicPages.get('/photo/:slot', async (c) => {
+  const row = await c.env.DB.prepare('SELECT type, data FROM photos WHERE slot = ?')
+    .bind(c.req.param('slot'))
+    .first<{ type: string; data: string }>()
+  if (!row) return c.notFound()
+  // The browser's own decoder: decoding in script would use up the free plan's CPU time.
+  const image = await fetch(`data:${row.type};base64,${row.data}`)
+  return new Response(image.body, {
+    headers: {
+      'content-type': row.type,
+      'x-content-type-options': 'nosniff',
+      // The address carries the upload time, so a new photo is a new address.
+      'cache-control': 'public, max-age=31536000, immutable',
+    },
+  })
+})
 
 publicPages.get('/policies', (c) =>
   c.html(

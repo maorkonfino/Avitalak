@@ -9,6 +9,7 @@ const SECTIONS = [
   ['/admin/hours', 'שעות'],
   ['/admin/clients', 'לקוחות'],
   ['/admin/messages', 'הודעות'],
+  ['/admin/photos', 'תמונות'],
   ['/admin/waitlist', 'המתנה'],
   ['/admin/returning', 'לחזרה'],
   ['/admin/summary', 'סיכום'],

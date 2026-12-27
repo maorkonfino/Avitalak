@@ -41,7 +41,7 @@ export async function signIn(email: string): Promise<string> {
 }
 
 export async function wipe() {
-  for (const t of ['appointments', 'waitlist', 'clients', 'outbox', 'codes', 'sessions', 'overrides', 'templates', 'calendar_busy', 'blocks']) {
+  for (const t of ['appointments', 'waitlist', 'clients', 'outbox', 'codes', 'sessions', 'overrides', 'templates', 'calendar_busy', 'blocks', 'photos']) {
     await env.DB.exec(`DELETE FROM ${t}`)
   }
   await env.DB.exec(`DELETE FROM settings WHERE key LIKE 'calendar%'`)

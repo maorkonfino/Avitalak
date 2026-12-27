@@ -6,6 +6,7 @@ import { clientAdmin } from './clients'
 import { hoursAdmin } from './hours'
 import { insights } from './insights'
 import { messageAdmin } from './messages'
+import { photoAdmin } from './photos'
 import { systemAdmin } from './system'
 import { treatmentAdmin } from './treatments'
 import { waitlistAdmin } from './waitlist'
@@ -23,3 +24,4 @@ admin.route('/', messageAdmin)
 admin.route('/', systemAdmin)
 admin.route('/', insights)
 admin.route('/', waitlistAdmin)
+admin.route('/', photoAdmin)
