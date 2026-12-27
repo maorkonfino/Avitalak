@@ -26,6 +26,11 @@ describe('removing a treatment', () => {
     expect(await page('/admin/treatments?new=1', owner)).not.toContain('מחיקת הטיפול')
   })
 
+  it('can be done from the list itself, after confirming', async () => {
+    const row = (await page('/admin/treatments', owner)).split(NAME)[1]!.split('</li>')[0]!
+    expect(row).toMatch(/<details[\s\S]*מחיקה[\s\S]*תורים עתידיים: 1[\s\S]*action="\/admin\/treatments\/3\/delete"[\s\S]*כן, למחוק/)
+  })
+
   it('is only for her', async () => {
     expect((await post('/admin/treatments/3/delete', {})).status).toBe(302)
     expect(await page('/admin/treatments', owner)).toContain(NAME)

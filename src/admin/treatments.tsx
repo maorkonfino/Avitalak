@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import {
-  addCategory, comingFor, COURSES, removeTreatment, deleteCategory, getTreatment, listCategories, listTreatments, moveCategory, renameCategory, saveTreatment,
+  addCategory, comingByTreatment, COURSES, removeTreatment, deleteCategory, getTreatment, listCategories, listTreatments, moveCategory, renameCategory, saveTreatment,
   type Category, type Treatment,
 } from '../db/treatments'
 import type { App } from '../env'
@@ -70,12 +70,24 @@ function Categories({ categories, used }: { categories: Category[]; used: Set<st
   )
 }
 
+/** A tap to open and a second one to delete, so a slip of the finger removes nothing. */
+function Remove({ id, coming, label }: { id: number; coming: number; label: string }) {
+  return (
+    <details class="remove">
+      <summary>{label}</summary>
+      <p>הטיפול יוסר מהאתר ולא יהיה אפשר להחזיר אותו. להסתרה זמנית מבטלים את "מוצג באתר".</p>
+      {coming > 0 && <p><strong>תורים עתידיים: {coming}.</strong> הם נשארים ביומן, וביטול נעשה בכל תור בנפרד.</p>}
+      <form method="post" action={`/admin/treatments/${id}/delete`}><button class="ghost">כן, למחוק</button></form>
+    </details>
+  )
+}
+
 type View = { edit?: Treatment; adding?: boolean; categories?: boolean; error?: string; status?: 400 }
 
 async function page(c: Context<App>, opts: View = {}) {
   const all = await listTreatments(c.env.DB, { includeHidden: true })
   const categories = await listCategories(c.env.DB)
-  const coming = opts.edit ? await comingFor(c.env.DB, opts.edit.id, Date.now()) : 0
+  const coming = await comingByTreatment(c.env.DB, Date.now())
   return c.html(
     <AdminLayout title="טיפולים" user={c.get('user')} error={opts.error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
       {opts.categories ? (
@@ -86,15 +98,7 @@ async function page(c: Context<App>, opts: View = {}) {
       ) : opts.edit || opts.adding ? (
         <>
           <Editor t={opts.edit} categories={categories} />
-          {opts.edit && (
-            <details class="panel remove">
-              <summary>מחיקת הטיפול</summary>
-              <p>הטיפול יוסר מהאתר ומהרשימות ולא יהיה אפשר להחזיר אותו. כדי להסתיר זמנית, אפשר לבטל את "מוצג באתר".</p>
-              {coming > 0 && <p><strong>תורים עתידיים: {coming}.</strong> הם נשארים ביומן. לביטול שלהם צריך להיכנס לכל תור.</p>}
-              <form method="post" action={`/admin/treatments/${opts.edit.id}/delete`}><button class="ghost">כן, למחוק</button></form>
-            </details>
-          )}
-          <p class="center"><a href="/admin/treatments">חזרה לרשימה</a></p>
+          {opts.edit && <Remove id={opts.edit.id} coming={coming.get(opts.edit.id) ?? 0} label="מחיקת הטיפול" />}
         </>
       ) : (
         <>
@@ -110,6 +114,7 @@ async function page(c: Context<App>, opts: View = {}) {
                   <li class={t.active ? '' : 'muted'}>
                     <a href={`/admin/treatments?id=${t.id}`}>{t.name}</a> · {duration(t.duration_min)} · {price(t.price_ils)}
                     {!t.active && ' · מוסתר'}
+                    <Remove id={t.id} coming={coming.get(t.id) ?? 0} label="מחיקה" />
                   </li>
                 ))}
               </ul>

@@ -214,4 +214,4 @@ button.chip { background: #fff; color: var(--ink); border-color: var(--line); pa
 .admin form > fieldset > button { display: block; width: 100%; margin-top: .75rem; }
 .card-form button.chip { width: auto; }
 
-.remove summary { color: var(--bad); cursor: pointer; }
+.remove summary { color: var(--bad); cursor: pointer; font-size: .9rem; }

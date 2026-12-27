@@ -81,10 +81,11 @@ export async function removeTreatment(db: D1Database, id: number): Promise<void>
   ])
 }
 
-export async function comingFor(db: D1Database, treatmentId: number, now: number): Promise<number> {
-  const row = await db
-    .prepare(`SELECT count(*) AS n FROM appointments WHERE treatment_id = ? AND status = 'booked' AND start_ms > ?`)
-    .bind(treatmentId, now)
-    .first<{ n: number }>()
-  return row!.n
+/** How many appointments are still ahead, by treatment; one query for the whole list. */
+export async function comingByTreatment(db: D1Database, now: number): Promise<Map<number, number>> {
+  const { results } = await db
+    .prepare(`SELECT treatment_id AS id, count(*) AS n FROM appointments WHERE status = 'booked' AND start_ms > ? GROUP BY treatment_id`)
+    .bind(now)
+    .all<{ id: number; n: number }>()
+  return new Map(results.map((r) => [r.id, r.n]))
 }
