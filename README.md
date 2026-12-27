@@ -41,8 +41,7 @@ If `wrangler d1 create` offers to edit the config, answer no and paste the id yo
 ## Management
 
 יומן is a day or week grid: tap a free half hour to book a client or block the time. המתנה offers each waiting
-client the free times that fit, to book in one tap. לחזרה lists clients due again (weeks are set per treatment
-under טיפולים). סיכום is income by month, from list prices. תמונות replaces the photos on the site; uploaded
+client the free times that fit, to book in one tap. סיכום is income by month, from list prices. תמונות replaces the photos on the site; uploaded
 photos live in the database and are not part of the backup download, so keep the originals.
 
 ## Send email from her Gmail

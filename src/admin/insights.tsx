@@ -1,55 +1,10 @@
 import { Hono } from 'hono'
 import type { App } from '../env'
-import { price, waLink } from '../lib/text'
+import { price } from '../lib/text'
 import { addDays, toLocal, toUtc } from '../lib/time'
-import { AdminLayout, shortDate } from './layout'
+import { AdminLayout } from './layout'
 
 export const insights = new Hono<App>()
-
-const WEEK = 7 * 86_400_000
-
-insights.get('/admin/returning', async (c) => {
-  const now = Date.now()
-  // The newest visit per client and category, upcoming ones included, so a booked client is never "due".
-  // SQLite takes the other columns from the row that holds max().
-  const { results } = await c.env.DB.prepare(
-    `WITH latest AS (
-       SELECT a.client_id, a.treatment_name, t.return_weeks, max(a.start_ms) AS start_ms
-       FROM appointments a JOIN treatments t ON t.id = a.treatment_id
-       WHERE a.status IN ('booked', 'done')
-       GROUP BY a.client_id, t.category
-     )
-     SELECT c.id, c.name, c.phone, l.treatment_name, l.start_ms FROM latest l JOIN clients c ON c.id = l.client_id
-     WHERE l.return_weeks IS NOT NULL AND l.start_ms + l.return_weeks * ?2 <= ?1
-     ORDER BY l.start_ms DESC LIMIT 100`,
-  )
-    .bind(now, WEEK)
-    .all<{ id: number; name: string; phone: string; treatment_name: string; start_ms: number }>()
-  return c.html(
-    <AdminLayout title="לחזרה" user={c.get('user')}>
-      <p class="muted">לקוחות שהגיע הזמן שלהן לחזור ואין להן תור. הזמן לכל טיפול נקבע במסך "טיפולים".</p>
-      {results.length === 0 && <p>אין כרגע.</p>}
-      <ul class="list">
-        {results.map((r) => (
-          <li class="row">
-            <span>
-              <a href={`/admin/clients/${r.id}`}>{r.name}</a> · {r.treatment_name} · {shortDate(toLocal(r.start_ms).date)} (לפני{' '}
-              {Math.floor((now - r.start_ms) / WEEK)} שבועות)
-            </span>
-            {r.phone && (
-              <a
-                class="button ghost"
-                href={waLink(r.phone, `היי ${r.name}, עבר קצת זמן מאז ה${r.treatment_name}. רוצה לקבוע תור? ${c.env.SITE_URL}`)}
-              >
-                וואטסאפ
-              </a>
-            )}
-          </li>
-        ))}
-      </ul>
-    </AdminLayout>,
-  )
-})
 
 const monthName = new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', month: 'long', year: 'numeric' })
 const label = (month: string) => monthName.format(new Date(`${month}-01T00:00:00Z`))

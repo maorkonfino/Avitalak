@@ -78,12 +78,12 @@ describe('messages', () => {
   })
   it('writes to one client without needing consent', async () => {
     const c = await upsertClientByEmail(env.DB, { email: 'no@x.com', name: 'ג', phone: '3' })
-    await post('/admin/messages', { to: String(c.id), subject: 's', body: 'b' }, owner)
+    await post('/admin/messages', { to: 'picked', client: String(c.id), subject: 's', body: 'b' }, owner)
     expect((await mails()).map((m) => [m.to_email, m.priority])).toEqual([['no@x.com', 1]])
   })
   it('saves and restores an automatic text', async () => {
     await post('/admin/messages/template', { key: 'booked', subject: 'חדש', body: 'טקסט {{name}}' }, owner)
-    expect(await (await get('/admin/messages', owner)).text()).toContain('טקסט {{name}}')
+    expect(await (await get('/admin/messages', owner)).text()).toContain('טקסט {שם}')
     await post('/admin/messages/template', { key: 'booked', reset: '1' }, owner)
     expect((await env.DB.prepare('SELECT count(*) AS n FROM templates').first<{ n: number }>())!.n).toBe(0)
   })

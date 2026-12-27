@@ -1,42 +1,93 @@
 import { Hono, type Context } from 'hono'
-import { getClient } from '../db/clients'
 import type { App } from '../env'
 import { sendSoon } from '../mail/jobs'
-import { enqueue } from '../mail/outbox'
-import { DEFAULT_TEMPLATES, fill, getTemplate, type TemplateKey } from '../mail/templates'
+import { DEFAULT_TEMPLATES, getTemplate, type TemplateKey } from '../mail/templates'
 import { readForm } from '../pages/forms'
 import { AdminLayout } from './layout'
 
 export const messageAdmin = new Hono<App>()
 
-async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}) {
-  const client = c.req.query('client') ? await getClient(c.env.DB, Number(c.req.query('client'))) : null
+/* She writes {שם}; what is stored and filled in is {{name}}. */
+const WORDS: [string, string][] = [['שם', 'name'], ['טיפול', 'treatment'], ['מועד', 'when'], ['מחיר', 'price'], ['קישור', 'link'], ['טלפון', 'phone'], ['אירוע', 'event']]
+const toWords = (text: string) => WORDS.reduce((t, [he, key]) => t.replaceAll(`{{${key}}}`, `{${he}}`), text)
+const fromWords = (text: string) => WORDS.reduce((t, [he, key]) => t.replaceAll(`{${he}}`, `{{${key}}}`), text)
+
+const STARTERS = [
+  { label: 'מבצע', subject: 'מבצע מיוחד אצל אביטל', body: 'יש לי מבצע שחבל לפספס:\n\n\nלקביעת תור: LINK\n\nאביטל' },
+  { label: 'זמן לחזור', subject: 'מתגעגעת אלייך', body: 'עבר קצת זמן מהביקור האחרון שלך. אשמח לראות אותך שוב.\n\nלקביעת תור: LINK\n\nאביטל' },
+  { label: 'חופשה', subject: 'עדכון על חופשה', body: 'רציתי לעדכן שאהיה בחופשה בתאריכים:\n\n\nנתראה,\nאביטל' },
+]
+
+type Recipient = { id: number; name: string; marketing_opt_in: number }
+type Draft = { to: string; picked: number[]; greet: boolean; subject: string; body: string }
+
+/** Buttons that put a word where the cursor is, so nothing has to be typed by hand. */
+const Insert = ({ words }: { words: string[] }) => (
+  <div class="chips">
+    {words.map((w) => <button type="button" class="chip" data-insert={`{${w}}`}>+ {w}</button>)}
+  </div>
+)
+
+async function page(c: Context<App>, draft: Draft, error?: string, status: 200 | 400 = 200) {
+  const { results: clients } = await c.env.DB.prepare(
+    `SELECT id, name, marketing_opt_in FROM clients WHERE email IS NOT NULL ORDER BY name LIMIT 500`,
+  ).all<Recipient>()
   const stats = (await c.env.DB.prepare(
     `SELECT
-       (SELECT count(*) FROM clients WHERE marketing_opt_in = 1 AND email IS NOT NULL) AS subscribers,
+       (SELECT count(*) FROM clients WHERE email IS NULL) AS unreachable,
        (SELECT count(*) FROM outbox WHERE status = 'queued') AS queued,
        (SELECT count(*) FROM outbox WHERE status = 'sent' AND sent_ms >= ?1) AS today`,
   )
     .bind(Date.now() - (Date.now() % 86_400_000))
-    .first<{ subscribers: number; queued: number; today: number }>())!
+    .first<{ unreachable: number; queued: number; today: number }>())!
   const failed = (await c.env.DB.prepare(`SELECT to_email, subject, error FROM outbox WHERE status = 'failed' ORDER BY id DESC LIMIT 20`)
     .all<{ to_email: string; subject: string; error: string }>()).results
   const keys = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[]
   const texts = await Promise.all(keys.map((k) => getTemplate(c.env.DB, k)))
+  const subscribers = clients.filter((x) => x.marketing_opt_in).length
+  const picked = new Set(draft.picked)
+
   return c.html(
-    <AdminLayout title="הודעות" user={c.get('user')} error={opts.error} notice={c.req.query('notice')}>
-      <p class="muted">נשלחו היום {stats.today} מתוך 100. ממתינות בתור: {stats.queued}.</p>
-      <section class="panel">
-        <h2>הודעה חדשה</h2>
-        <form method="post" action="/admin/messages">
-          <input type="hidden" name="to" value={client ? String(client.id) : 'all'} />
-          <p>אל: <strong>{client ? client.name : `כל מי שאישרה מבצעים (${stats.subscribers})`}</strong></p>
-          {!client && <p class="muted">לשליחה ללקוחה אחת, היכנסי לכרטיס שלה. מעל 40 הודעות ביום, השאר יישלחו למחרת.</p>}
-          <label>נושא<input name="subject" required maxlength={150} /></label>
-          <label>תוכן ({'{{name}}'} יוחלף בשם)<textarea name="body" required maxlength={4000}></textarea></label>
+    <AdminLayout title="הודעות" user={c.get('user')} error={error} notice={c.req.query('notice')}>
+      <form method="post" action="/admin/messages" class="compose">
+        <fieldset class="card-form">
+          <legend>למי לשלוח?</legend>
+          <label class="choice"><input type="radio" name="to" value="all" checked={draft.to === 'all'} />כל מי שאישרה מבצעים ({subscribers})</label>
+          <label class="choice"><input type="radio" name="to" value="picked" checked={draft.to === 'picked'} />לקוחות שאבחר</label>
+          <div class="picker">
+            <input type="search" id="find" placeholder="חיפוש לפי שם" aria-label="חיפוש לקוחה" />
+            <ul class="people">
+              {clients.map((x) => (
+                <li>
+                  <label class="choice">
+                    <input type="checkbox" name="client" value={String(x.id)} checked={picked.has(x.id)} />
+                    <span>{x.name}</span>
+                    {!!x.marketing_opt_in && <small class="tag">אישרה מבצעים</small>}
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <p class="muted" id="count" />
+            <p class="muted">פרסומות ומבצעים מותר לשלוח רק למי שאישרה.{stats.unreachable > 0 && ` ${stats.unreachable} לקוחות בלי דוא"ל לא מופיעות כאן.`}</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="card-form">
+          <legend>מה לכתוב?</legend>
+          <div class="chips">
+            {STARTERS.map((s) => (
+              <button type="button" class="chip" data-subject={s.subject} data-body={s.body.replace('LINK', c.env.SITE_URL)}>{s.label}</button>
+            ))}
+          </div>
+          <label>נושא<input name="subject" id="subject" value={draft.subject} required maxlength={150} /></label>
+          <label class="check"><input type="checkbox" name="greet" id="greet" checked={draft.greet} />לפתוח ב"היי" ושם הלקוחה</label>
+          <label>ההודעה<textarea name="body" id="body" required maxlength={4000}>{draft.body}</textarea></label>
+          <Insert words={['שם']} />
+          <div class="preview" id="preview" hidden />
           <button>שליחה</button>
-        </form>
-      </section>
+        </fieldset>
+      </form>
+      <p class="muted">נשלחו היום {stats.today} מתוך 100. ממתינות בתור: {stats.queued}. מעל 40 ביום, השאר יישלחו למחרת.</p>
       {failed.length > 0 && (
         <section>
           <h2>הודעות שנכשלו</h2>
@@ -45,56 +96,67 @@ async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}
         </section>
       )}
       <section class="panel">
-        <h2>הטקסטים האוטומטיים</h2>
-        <p class="muted">אפשר להשתמש ב: {'{{name}} {{treatment}} {{when}} {{price}} {{link}}'}</p>
+        <h2>ההודעות האוטומטיות</h2>
+        <p class="muted">נשלחות לבד. המילים בסוגריים, כמו {'{שם}'}, מתחלפות בפרטים של כל תור.</p>
         {keys.map((key, i) => (
           <details>
             <summary>{DEFAULT_TEMPLATES[key].label}</summary>
             <form method="post" action="/admin/messages/template">
               <input type="hidden" name="key" value={key} />
-              <label>נושא<input name="subject" value={texts[i]!.subject} maxlength={150} /></label>
-              <label>תוכן<textarea name="body" maxlength={4000}>{texts[i]!.body}</textarea></label>
-              <div class="row">
+              <label>נושא<input name="subject" value={toWords(texts[i]!.subject)} maxlength={150} /></label>
+              <label>תוכן<textarea name="body" maxlength={4000}>{toWords(texts[i]!.body)}</textarea></label>
+              <Insert words={key === 'admin_notice' ? ['שם', 'טלפון', 'אירוע', 'טיפול', 'מועד', 'מחיר', 'קישור'] : ['שם', 'טיפול', 'מועד', 'מחיר', 'קישור']} />
+              <div class="split">
                 <button>שמירה</button>
-                <button class="ghost" name="reset" value="1">חזרה לנוסח המקורי</button>
+                <button class="ghost" name="reset" value="1">לנוסח המקורי</button>
               </div>
             </form>
           </details>
         ))}
       </section>
+      <script src="/messages.js" defer />
     </AdminLayout>,
-    opts.status ?? 200,
+    status,
   )
 }
 
+const blank: Draft = { to: 'all', picked: [], greet: true, subject: '', body: '' }
 const back = (notice: string) => `/admin/messages?notice=${encodeURIComponent(notice)}`
 
-messageAdmin.get('/admin/messages', (c) => page(c))
+messageAdmin.get('/admin/messages', (c) => {
+  const client = Number(c.req.query('client'))
+  return page(c, client ? { ...blank, to: 'picked', picked: [client] } : blank)
+})
 
 messageAdmin.post('/admin/messages', async (c) => {
-  const f = await readForm(c)
-  const subject = f('subject').slice(0, 150)
-  const body = f('body').slice(0, 4000)
-  if (!subject || !body) return page(c, { error: 'חסרים נושא או תוכן.', status: 400 })
-  if (f('to') === 'all') {
-    // One statement however many clients; each gets their own unsubscribe link.
-    const { meta } = await c.env.DB.prepare(
-      `INSERT INTO outbox (priority, to_email, subject, body, created_ms)
-       SELECT 2, email, replace(?1, '{{name}}', name),
-              replace(?2, '{{name}}', name) || char(10) || char(10) || 'להסרה מרשימת התפוצה: ' || ?3 || '/unsubscribe/' || unsub_token, ?4
-       FROM clients WHERE marketing_opt_in = 1 AND email IS NOT NULL ORDER BY id`,
-    )
-      .bind(subject, body, c.env.SITE_URL, Date.now())
-      .run()
-    sendSoon(c)
-    return c.redirect(back(meta.changes ? 'ההודעה בתור לשליחה.' : 'אין עדיין לקוחות שאישרו מבצעים.'))
+  const form = await c.req.parseBody({ all: true })
+  const text = (name: string) => (typeof form[name] === 'string' ? (form[name] as string).trim() : '')
+  const draft: Draft = {
+    to: text('to') === 'picked' ? 'picked' : 'all',
+    picked: [form.client ?? []].flat().map(Number).filter(Number.isInteger),
+    greet: text('greet') === 'on',
+    subject: text('subject').slice(0, 150),
+    body: text('body').replace(/\r\n/g, '\n').slice(0, 4000),
   }
-  const client = await getClient(c.env.DB, Number(f('to')))
-  if (!client?.email) return page(c, { error: 'ללקוחה אין כתובת דוא״ל.', status: 400 })
-  const vars = { name: client.name }
-  await enqueue(c.env.DB, [{ to: client.email, priority: 1, subject: fill(subject, vars), body: fill(body, vars) }])
+  if (!draft.subject || !draft.body) return page(c, draft, 'חסרים נושא או תוכן.', 400)
+  if (draft.to === 'picked' && !draft.picked.length) return page(c, draft, 'לא נבחרה אף לקוחה.', 400)
+
+  // A message to several people carries a way out of the list; a note to one person does not.
+  const bulk = draft.to === 'all' || draft.picked.length > 1
+  const subject = fromWords(draft.subject)
+  const body = fromWords((draft.greet ? 'היי {שם},\n\n' : '') + draft.body)
+  const who = draft.to === 'all' ? 'marketing_opt_in = 1' : 'id IN (SELECT value FROM json_each(?6))'
+  // One statement however many clients; each gets their own name and unsubscribe link.
+  const statement = c.env.DB.prepare(
+    `INSERT INTO outbox (priority, to_email, subject, body, created_ms)
+     SELECT ?5, email, replace(?1, '{{name}}', name),
+            replace(?2, '{{name}}', name) || CASE WHEN ?5 = 2 THEN char(10) || char(10) || 'להסרה מרשימת התפוצה: ' || ?3 || '/unsubscribe/' || unsub_token ELSE '' END, ?4
+     FROM clients WHERE ${who} AND email IS NOT NULL ORDER BY id`,
+  )
+  const values = [subject, body, c.env.SITE_URL, Date.now(), bulk ? 2 : 1]
+  const { meta } = await statement.bind(...values, ...(draft.to === 'all' ? [] : [JSON.stringify(draft.picked)])).run()
   sendSoon(c)
-  return c.redirect(back('ההודעה בתור לשליחה.'))
+  return c.redirect(back(meta.changes ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אף אחת מהן לא אישרה מבצעים או שאין לה דוא״ל.'))
 })
 
 messageAdmin.post('/admin/messages/template', async (c) => {
@@ -103,11 +165,11 @@ messageAdmin.post('/admin/messages/template', async (c) => {
   if (!(key in DEFAULT_TEMPLATES)) return c.notFound()
   if (f('reset')) await c.env.DB.prepare('DELETE FROM templates WHERE key = ?').bind(key).run()
   else {
-    if (!f('subject') || !f('body')) return page(c, { error: 'חסרים נושא או תוכן.', status: 400 })
+    if (!f('subject') || !f('body')) return page(c, blank, 'חסרים נושא או תוכן.', 400)
     await c.env.DB.prepare(
       'INSERT INTO templates (key, subject, body) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET subject = ?2, body = ?3',
     )
-      .bind(key, f('subject').slice(0, 150), f('body').slice(0, 4000))
+      .bind(key, fromWords(f('subject')).slice(0, 150), fromWords(f('body')).replace(/\r\n/g, '\n').slice(0, 4000))
       .run()
   }
   return c.redirect(back('נשמר.'))

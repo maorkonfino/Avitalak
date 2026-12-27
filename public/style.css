@@ -116,7 +116,7 @@ input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; bor
 .bar-head span { display: flex; gap: 1rem; font-size: .9rem; }
 .subnav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; max-width: none; margin: .5rem 0 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); text-align: center; }
 .subnav a { padding: .4rem .2rem; color: var(--ink); border-bottom: 3px solid transparent; white-space: nowrap; font-size: .95rem; }
-@media (min-width: 45rem) { .subnav { grid-template-columns: repeat(10, 1fr); } }
+@media (min-width: 45rem) { .subnav { grid-template-columns: repeat(9, 1fr); } }
 .subnav a[aria-current] { border-color: var(--accent); font-weight: 700; }
 .admin .card-form { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.25rem; }
 .card-form button { width: 100%; }
@@ -190,3 +190,18 @@ input[type=file]::file-selector-button { font: inherit; color: var(--accent); ba
 .split > * { margin: 0; min-width: 0; }
 .split button, .split summary { display: block; width: 100%; }
 .admin .fields > button { grid-column: 1 / -1; width: 100%; }
+/* Writing a message */
+.compose { max-width: 30rem; margin: 0 auto; }
+.compose fieldset { margin: 0 0 1rem; min-width: 0; }
+.compose legend { font-weight: 600; font-size: 1.1rem; padding: 0 .35rem; }
+.choice { display: flex; gap: .6rem; align-items: center; margin: 0; padding: .45rem 0; }
+.choice input { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+.compose:has(input[value=all]:checked) .picker { display: none; }
+.people { list-style: none; margin: .5rem 0; padding: 0 .5rem; max-height: 15rem; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+.people li + li { border-top: 1px solid var(--line); }
+.tag { margin-inline-start: auto; font-size: .75rem; color: var(--ok); border: 1px solid var(--ok); border-radius: 999px; padding: 0 .5rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+button.chip { background: #fff; color: var(--ink); border-color: var(--line); padding: .25rem .9rem; font-size: .9rem; }
+.preview { white-space: pre-wrap; background: #f6eee8; border-radius: 12px; padding: .75rem 1rem; margin: .5rem 0; font-size: .95rem; overflow-wrap: anywhere; }
+.admin form > fieldset > button { display: block; width: 100%; margin-top: .75rem; }
+.card-form button.chip { width: auto; }
