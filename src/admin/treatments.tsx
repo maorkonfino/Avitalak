@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import {
-  addCategory, COURSES, deleteCategory, getTreatment, listCategories, listTreatments, renameCategory, saveTreatment,
+  addCategory, COURSES, deleteCategory, getTreatment, listCategories, listTreatments, moveCategory, renameCategory, saveTreatment,
   type Category, type Treatment,
 } from '../db/treatments'
 import type { App } from '../env'
@@ -48,9 +48,15 @@ function Categories({ categories, used }: { categories: Category[]; used: Set<st
         <button>הוספה</button>
       </form>
       <h2>הקטגוריות</h2>
-      <p class="muted">קטגוריה מופיעה באתר אחרי שיש בה טיפול. אפשר למחוק רק קטגוריה ריקה.</p>
-      {categories.map((k) => (
+      <p class="muted">בחצים קובעים את הסדר באתר. קטגוריה מופיעה באתר אחרי שיש בה טיפול. אפשר למחוק רק קטגוריה ריקה.</p>
+      {categories.map((k, i) => (
         <div class="category">
+          {k.key !== COURSES && (
+            <form method="post" action={`/admin/categories/${k.key}/move`} class="order">
+              <button class="ghost" name="to" value="up" aria-label={`להזיז את ${k.name} למעלה`} disabled={i === 0}>▲</button>
+              <button class="ghost" name="to" value="down" aria-label={`להזיז את ${k.name} למטה`} disabled={categories[i + 1]?.key === COURSES || i === categories.length - 1}>▼</button>
+            </form>
+          )}
           <form method="post" action={`/admin/categories/${k.key}`} class="row">
             <input name="name" value={k.name} aria-label="שם הקטגוריה" required maxlength={40} />
             <button class="ghost">שמירה</button>
@@ -157,6 +163,11 @@ treatmentAdmin.post('/admin/categories/:key', async (c) => {
   if (!name) return badName(c)
   await renameCategory(c.env.DB, c.req.param('key'), name)
   return c.redirect('/admin/treatments?categories=1&saved=1')
+})
+
+treatmentAdmin.post('/admin/categories/:key/move', async (c) => {
+  await moveCategory(c.env.DB, c.req.param('key'), (await readForm(c))('to') === 'up' ? 'up' : 'down')
+  return c.redirect('/admin/treatments?categories=1')
 })
 
 treatmentAdmin.post('/admin/categories/:key/delete', async (c) => {

@@ -3,21 +3,33 @@ export type Category = { key: string; name: string; sort: number }
 /** The one with a page of its own, so it cannot be deleted. */
 export const COURSES = 'courses'
 
+/** In the order the website shows them; the courses, on a page of their own, come last. */
 export async function listCategories(db: D1Database): Promise<Category[]> {
-  const { results } = await db.prepare('SELECT * FROM categories ORDER BY sort, key').all<Category>()
+  const { results } = await db.prepare("SELECT * FROM categories ORDER BY key = 'courses', sort, key").all<Category>()
   return results
 }
 
 export async function addCategory(db: D1Database, name: string): Promise<void> {
   // The key goes into style sheets, so it is made here and never from the name.
   await db
-    .prepare(`INSERT INTO categories (key, name, sort) SELECT 'c' || ?2, ?1, coalesce(max(sort), 0) + 1 FROM categories`)
+    .prepare(`INSERT INTO categories (key, name, sort) SELECT 'c' || CAST(?2 AS INTEGER), ?1, coalesce(max(sort), 0) + 1 FROM categories`)
     .bind(name, Date.now())
     .run()
 }
 
 export async function renameCategory(db: D1Database, key: string, name: string): Promise<void> {
   await db.prepare('UPDATE categories SET name = ? WHERE key = ?').bind(name, key).run()
+}
+
+/** Swaps places with the neighbour. The courses page is not among the tabs, so it takes no part. */
+export async function moveCategory(db: D1Database, key: string, to: 'up' | 'down'): Promise<void> {
+  const list = (await listCategories(db)).filter((k) => k.key !== COURSES)
+  const at = list.findIndex((k) => k.key === key)
+  const a = list[at]
+  const b = list[at + (to === 'up' ? -1 : 1)]
+  if (!a || !b) return
+  const set = db.prepare('UPDATE categories SET sort = ? WHERE key = ?')
+  await db.batch([set.bind(b.sort, a.key), set.bind(a.sort, b.key)])
 }
 
 /** False, and nothing happens, while treatments are still in it. */
