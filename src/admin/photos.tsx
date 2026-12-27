@@ -6,12 +6,13 @@ import { AdminLayout } from './layout'
 
 export const photoAdmin = new Hono<App>()
 
-/** The fixed places, then a picture for each category tab she added. */
+/** The pictures of the page itself, then one for each category tab, in the site's order. */
 async function places(db: D1Database) {
-  const added = (await listCategories(db)).filter((k) => k.key !== COURSES && !isSlot(k.key))
+  const categories = (await listCategories(db)).filter((k) => k.key !== COURSES)
+  const fixed = (Object.keys(PHOTO_SLOTS) as Slot[]).filter((slot) => !categories.some((k) => k.key === slot))
   return [
-    ...(Object.keys(PHOTO_SLOTS) as Slot[]).map((slot) => ({ slot: slot as string, label: PHOTO_SLOTS[slot].label as string })),
-    ...added.map((k) => ({ slot: k.key, label: `קטגוריה: ${k.name}` })),
+    ...fixed.map((slot) => ({ slot: slot as string, label: PHOTO_SLOTS[slot].label as string })),
+    ...categories.map((k) => ({ slot: k.key, label: `קטגוריה: ${k.name}` })),
   ]
 }
 
@@ -26,9 +27,9 @@ async function page(c: Context<App>, error?: string, status: 200 | 400 = 200) {
       <p class="muted">בוחרים תמונה והיא עולה מיד לאתר.</p>
       <div class="grid">
         {list.map(({ slot, label }) => (
-          <section class="card">
+          <section class="card photo-card">
             <h3>{label}</h3>
-            {current.src(slot) ? <img class="thumb" src={current.src(slot)} alt="" loading="lazy" /> : <p class="muted">אין תמונה</p>}
+            {current.src(slot) ? <img class="thumb" src={current.src(slot)} alt="" loading="lazy" /> : <div class="thumb empty">אין תמונה</div>}
             <form method="post" action={`/admin/photos/${slot}`} enctype="multipart/form-data">
               <label class="button ghost pick">{current.src(slot) ? 'החלפת תמונה' : 'הוספת תמונה'}<input type="file" name="photo" accept="image/*" required class="sr" /></label>
               <noscript><button>העלאה</button></noscript>

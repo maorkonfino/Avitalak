@@ -27,6 +27,21 @@ describe('a picture for a category she added', () => {
     expect(await page('/admin/treatments?categories=1', owner)).toContain('href="/admin/photos"')
   })
 
+  it('lists the site pictures first, then the categories in the order of the site', async () => {
+    const order = async () =>
+      [...(await page('/admin/photos', owner)).matchAll(/action="\/admin\/photos\/([^"/]+)"/g)].map((m) => m[1])
+    const fixed = ['hero', 'gallery-1', 'gallery-2', 'gallery-3', 'gallery-4', 'portrait']
+    const categories = async () =>
+      (await env.DB.prepare("SELECT key FROM categories WHERE key <> 'courses' ORDER BY sort, key").all<{ key: string }>()).results.map((r) => r.key)
+    expect(await order()).toEqual([...fixed, ...(await categories())])
+    await post(`/admin/categories/${key}/move`, { dir: 'up' }, owner)
+    expect(await order()).toEqual([...fixed, ...(await categories())])
+  })
+
+  it('keeps an empty frame where there is no picture yet, so the buttons line up', async () => {
+    expect(await page('/admin/photos', owner)).toContain('class="thumb empty"')
+  })
+
   it('is a text tab until she uploads one, then a picture tab', async () => {
     const tab = async () => (await page('/')).split(`id="cat-${key}"`)[1]!.split('</label>')[0]!
     expect(await tab()).not.toContain('<img')
