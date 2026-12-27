@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { photos, type Slot } from '../db/photos'
-import { CATEGORIES, listTreatments, type Treatment } from '../db/treatments'
+import { COURSES, listCategories, listTreatments, type Treatment } from '../db/treatments'
 import type { App } from '../env'
 import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
 import { Layout } from './layout'
@@ -69,7 +69,9 @@ const PICTURED = ['brows', 'lashes', 'nails']
 
 publicPages.get('/', async (c) => {
   const treatments = (await listTreatments(c.env.DB)).filter((t) => t.category !== 'courses')
-  const tabs = Object.entries(CATEGORIES).filter(([key]) => key !== 'courses')
+  const tabs = (await listCategories(c.env.DB)).filter((k) => k.key !== COURSES && treatments.some((t) => t.category === k.key))
+  // Shows only the chosen category, with no script.
+  const filter = tabs.map((k) => `.services:has(#cat-${k.key}:checked) .item:not(.${k.key}){display:none}`).join('')
   const photo = await photos(c.env.DB)
   const gallery = [1, 2, 3, 4].map((n) => `gallery-${n}` as Slot)
   return c.html(
@@ -85,11 +87,12 @@ publicPages.get('/', async (c) => {
       </section>
       <section id="book" class="services">
         <h2>מה נעשה היום?</h2>
+        <style>{filter}</style>
         <fieldset class="tabs">
           <legend class="sr">בחירת קטגוריה</legend>
-          {tabs.map(([key, label]) => (
+          {tabs.map(({ key, name: label }, i) => (
             <label class={PICTURED.includes(key) ? 'pictured' : ''}>
-              <input type="radio" name="cat" id={`cat-${key}`} checked={key === 'brows'} />
+              <input type="radio" name="cat" id={`cat-${key}`} checked={i === 0} />
               {PICTURED.includes(key) && <img src={photo.src(key as Slot)} alt="" width="500" height="500" />}
               {label}
             </label>

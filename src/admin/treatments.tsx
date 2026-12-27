@@ -1,5 +1,8 @@
 import { Hono, type Context } from 'hono'
-import { CATEGORIES, getTreatment, listTreatments, saveTreatment, type Category, type Treatment } from '../db/treatments'
+import {
+  addCategory, COURSES, deleteCategory, getTreatment, listCategories, listTreatments, renameCategory, saveTreatment,
+  type Category, type Treatment,
+} from '../db/treatments'
 import type { App } from '../env'
 import { duration, price } from '../lib/text'
 import { readForm, validName } from '../pages/forms'
@@ -9,7 +12,7 @@ export const treatmentAdmin = new Hono<App>()
 
 const WEEKDAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש']
 
-function Editor({ t }: { t?: Treatment }) {
+function Editor({ t, categories }: { t?: Treatment; categories: Category[] }) {
   const days = t?.days?.split(',') ?? []
   return (
     <form method="post" action="/admin/treatments" class="panel">
@@ -17,7 +20,7 @@ function Editor({ t }: { t?: Treatment }) {
       <label>שם<input name="name" value={t?.name ?? ''} required maxlength={80} /></label>
       <label>קטגוריה
         <select name="category">
-          {Object.entries(CATEGORIES).map(([key, label]) => <option value={key} selected={t?.category === key}>{label}</option>)}
+          {categories.map((k) => <option value={k.key} selected={t?.category === k.key}>{k.name}</option>)}
         </select>
       </label>
       <div class="fields">
@@ -36,19 +39,55 @@ function Editor({ t }: { t?: Treatment }) {
   )
 }
 
-async function page(c: Context<App>, opts: { edit?: Treatment; adding?: boolean; error?: string; status?: 400 } = {}) {
+function Categories({ categories, used }: { categories: Category[]; used: Set<string> }) {
+  return (
+    <section class="panel">
+      <h2>קטגוריה חדשה</h2>
+      <form method="post" action="/admin/categories">
+        <label>שם<input name="name" required maxlength={40} /></label>
+        <button>הוספה</button>
+      </form>
+      <h2>הקטגוריות</h2>
+      <p class="muted">קטגוריה מופיעה באתר אחרי שיש בה טיפול. אפשר למחוק רק קטגוריה ריקה.</p>
+      {categories.map((k) => (
+        <div class="category">
+          <form method="post" action={`/admin/categories/${k.key}`} class="row">
+            <input name="name" value={k.name} aria-label="שם הקטגוריה" required maxlength={40} />
+            <button class="ghost">שמירה</button>
+          </form>
+          {!used.has(k.key) && k.key !== COURSES && (
+            <form method="post" action={`/admin/categories/${k.key}/delete`}><button class="ghost">מחיקה</button></form>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+type View = { edit?: Treatment; adding?: boolean; categories?: boolean; error?: string; status?: 400 }
+
+async function page(c: Context<App>, opts: View = {}) {
   const all = await listTreatments(c.env.DB, { includeHidden: true })
+  const categories = await listCategories(c.env.DB)
   return c.html(
     <AdminLayout title="טיפולים" user={c.get('user')} error={opts.error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
-      {opts.edit || opts.adding ? (
+      {opts.categories ? (
         <>
-          <Editor t={opts.edit} />
+          <Categories categories={categories} used={new Set(all.map((t) => t.category))} />
+          <p class="center"><a href="/admin/treatments">חזרה לרשימה</a></p>
+        </>
+      ) : opts.edit || opts.adding ? (
+        <>
+          <Editor t={opts.edit} categories={categories} />
           <p class="center"><a href="/admin/treatments">חזרה לרשימה</a></p>
         </>
       ) : (
         <>
-          <p><a class="button" href="/admin/treatments?new=1">+ טיפול חדש</a></p>
-          {Object.entries(CATEGORIES).map(([key, label]) => (
+          <p class="row">
+            <a class="button" href="/admin/treatments?new=1">+ טיפול חדש</a>
+            <a class="button ghost" href="/admin/treatments?categories=1">קטגוריות</a>
+          </p>
+          {categories.map(({ key, name: label }) => (
             <>
               <h2>{label}</h2>
               <ul class="list">
@@ -71,7 +110,7 @@ async function page(c: Context<App>, opts: { edit?: Treatment; adding?: boolean;
 treatmentAdmin.get('/admin/treatments', async (c) => {
   const id = Number(c.req.query('id'))
   const edit = id ? ((await getTreatment(c.env.DB, id)) ?? undefined) : undefined
-  return page(c, { edit, adding: !!c.req.query('new') })
+  return page(c, { edit, adding: !!c.req.query('new'), categories: !!c.req.query('categories') })
 })
 
 const integer = (v: string, min: number, max: number) => (/^\d+$/.test(v) && Number(v) >= min && Number(v) <= max ? Number(v) : null)
@@ -82,14 +121,14 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
   const category = f('category')
   const duration_min = integer(f('duration'), 5, 600)
   const price_ils = integer(f('price'), 0, 100_000)
-  if (!validName(name) || !(category in CATEGORIES) || duration_min === null || price_ils === null) {
+  if (!validName(name) || !(await listCategories(c.env.DB)).some((k) => k.key === category) || duration_min === null || price_ils === null) {
     return page(c, { adding: true, error: 'בדקי את השם, הקטגוריה, המשך (5 עד 600 דקות) והמחיר.', status: 400 })
   }
   const days = WEEKDAYS.map((_, i) => i).filter((i) => f(`day${i}`) === 'on')
   await saveTreatment(c.env.DB, {
     id: Number(f('id')) || undefined,
     name,
-    category: category as Category,
+    category,
     duration_min,
     price_ils,
     description: f('description').slice(0, 3000),
@@ -98,4 +137,31 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
     days: days.length && days.length < 7 ? days.join(',') : null,
   })
   return c.redirect('/admin/treatments?saved=1')
+})
+
+const badName = (c: Context<App>) => page(c, { categories: true, error: 'צריך שם לקטגוריה, עד 40 תווים.', status: 400 })
+const categoryName = async (c: Context<App>) => {
+  const name = (await readForm(c))('name')
+  return name && name.length <= 40 ? name : null
+}
+
+treatmentAdmin.post('/admin/categories', async (c) => {
+  const name = await categoryName(c)
+  if (!name) return badName(c)
+  await addCategory(c.env.DB, name)
+  return c.redirect('/admin/treatments?categories=1&saved=1')
+})
+
+treatmentAdmin.post('/admin/categories/:key', async (c) => {
+  const name = await categoryName(c)
+  if (!name) return badName(c)
+  await renameCategory(c.env.DB, c.req.param('key'), name)
+  return c.redirect('/admin/treatments?categories=1&saved=1')
+})
+
+treatmentAdmin.post('/admin/categories/:key/delete', async (c) => {
+  if (!(await deleteCategory(c.env.DB, c.req.param('key')))) {
+    return page(c, { categories: true, error: 'אפשר למחוק רק קטגוריה בלי טיפולים.', status: 400 })
+  }
+  return c.redirect('/admin/treatments?categories=1&saved=1')
 })

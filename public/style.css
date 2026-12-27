@@ -22,11 +22,6 @@ main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
 .tabs label:has(:checked) { border-color: var(--accent); }
 .tabs label:has(:focus-visible) { outline: 3px solid var(--accent); }
 .tabs input { position: absolute; opacity: 0; width: 1px; }
-.services:has(#cat-brows:checked) .item:not(.brows),
-.services:has(#cat-lashes:checked) .item:not(.lashes),
-.services:has(#cat-nails:checked) .item:not(.nails),
-.services:has(#cat-packages:checked) .item:not(.packages),
-.services:has(#cat-specials:checked) .item:not(.specials) { display: none; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; }
 .card { display: flex; flex-direction: column; border: 1px solid var(--line); padding: 1.25rem; transition: border-color .2s, box-shadow .2s; }
 .card:hover { border-color: var(--card); box-shadow: 0 6px 20px rgb(48 29 16 / 8%); }
@@ -99,6 +94,13 @@ summary { cursor: pointer; }
 #book .tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: .5rem; max-width: 36rem; margin-inline: auto; }
 #book .tabs label { grid-column: span 3; padding: .5rem 0; text-align: center; }
 #book .tabs label.pictured { grid-column: span 2; padding-top: 0; font-weight: 600; }
+/* A lone last tab takes the whole row. */
+#book .tabs label:not(.pictured):last-child:nth-of-type(even) { grid-column: 1 / -1; }
+.category { display: flex; gap: .5rem; margin-bottom: .5rem; }
+.category form { margin: 0; }
+.category form.row { flex: 1; flex-wrap: nowrap; }
+.category input { flex: 1; min-width: 0; margin: 0; }
+.admin .category form > button { width: auto; margin: 0; }
 .tabs img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .5rem; margin-bottom: .35rem; }
 .facts { text-align: center; }
 .history { list-style: none; padding: 0; }
