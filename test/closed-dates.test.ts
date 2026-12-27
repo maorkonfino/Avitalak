@@ -34,3 +34,29 @@ describe('closing dates', () => {
     expect((await close(today, addDays(today, 30_000))).status).toBe(400)
   })
 })
+
+describe('the list of closed dates', () => {
+  const he = (d: string) => d.split('-').reverse().join('.')
+  const list = async () => (await (await get('/admin/hours', owner)).text()).split('class="list closed-dates"')[1]!.split('</ul>')[0]!
+  const rows = async () => [...(await list()).matchAll(/<span>(.*?)<\/span>/g)].map((m) => m[1])
+  const day = (n: number) => addDays(today, n)
+
+  it('shows days that follow each other as one range', async () => {
+    await env.DB.exec('DELETE FROM overrides')
+    await close(day(10), day(27))
+    await close(day(28), '')
+    await close(day(30), '')
+    await post('/admin/hours/override', { date: day(31), kind: 'open', start: '10:00', end: '14:00' }, owner)
+    expect(await rows()).toEqual([
+      `${he(day(10))} – ${he(day(28))}: סגור`,
+      `${he(day(30))}: סגור`,
+      `${he(day(31))}: פתוח 10:00–14:00`,
+    ])
+  })
+
+  it('removes the whole range at once, and nothing else', async () => {
+    expect(await list()).toContain(`name="from" value="${day(10)}"`)
+    await post('/admin/hours/override/remove', { from: day(10), to: day(28) }, owner)
+    expect(await rows()).toEqual([`${he(day(30))}: סגור`, `${he(day(31))}: פתוח 10:00–14:00`])
+  })
+})

@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono'
 import { between } from '../db/appointments'
-import { getHours } from '../db/schedule'
+import { getHours, type Override } from '../db/schedule'
 import type { App } from '../env'
 import { formatHe, addDays, toLocal, toUtc } from '../lib/time'
 import { readForm, validDate } from '../pages/forms'
@@ -11,6 +11,17 @@ export const hoursAdmin = new Hono<App>()
 const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 /** Not a rule of the business: it only stops a mistyped year from writing tens of thousands of days. */
 const MAX_RANGE = 3 * 366
+
+/** Days that follow each other with the same hours are one entry, as she added them. */
+function ranges(days: Override[]) {
+  const found: (Override & { from: string; to: string })[] = []
+  for (const day of days) {
+    const last = found.at(-1)
+    if (last && day.date === addDays(last.to, 1) && day.closed === last.closed && day.start === last.start && day.end === last.end) last.to = day.date
+    else found.push({ ...day, from: day.date, to: day.date })
+  }
+  return found
+}
 
 async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}) {
   const today = toLocal(Date.now()).date
@@ -65,11 +76,15 @@ async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}
         <label>עד שעה<TimeSelect name="end" /></label>
         <button>הוספה</button>
       </form>
-      <ul class="list">
-        {overrides.map((o) => (
+      <ul class="list closed-dates">
+        {ranges(overrides).map((o) => (
           <li class="row">
-            <span>{shortDate(o.date)}: {o.closed ? 'סגור' : `פתוח ${toClock(o.start!)}–${toClock(o.end!)}`}</span>
-            <form method="post" action={`/admin/hours/override/${o.id}/remove`}><button class="ghost">הסרה</button></form>
+            <span>{o.from === o.to ? shortDate(o.from) : `${shortDate(o.from)} – ${shortDate(o.to)}`}: {o.closed ? 'סגור' : `פתוח ${toClock(o.start!)}–${toClock(o.end!)}`}</span>
+            <form method="post" action="/admin/hours/override/remove">
+              <input type="hidden" name="from" value={o.from} />
+              <input type="hidden" name="to" value={o.to} />
+              <button class="ghost">הסרה</button>
+            </form>
           </li>
         ))}
       </ul>
@@ -129,7 +144,8 @@ hoursAdmin.post('/admin/hours/override', async (c) => {
   return c.redirect(closed ? `/admin/hours?saved=1&from=${date}&to=${to}` : '/admin/hours?saved=1')
 })
 
-hoursAdmin.post('/admin/hours/override/:id/remove', async (c) => {
-  await c.env.DB.prepare('DELETE FROM overrides WHERE id = ?').bind(Number(c.req.param('id'))).run()
+hoursAdmin.post('/admin/hours/override/remove', async (c) => {
+  const f = await readForm(c)
+  await c.env.DB.prepare('DELETE FROM overrides WHERE date BETWEEN ? AND ?').bind(f('from'), f('to')).run()
   return c.redirect('/admin/hours')
 })
