@@ -30,11 +30,14 @@ const send = (fields: [string, string][]) =>
 const page = async (query = '') => (await get(`/admin/messages${query}`, owner)).text()
 
 describe('writing a message', () => {
+  it('sends to all only those who agreed', async () => {
+    await send([['to', 'all'], ['subject', 's'], ['body', 'b']])
+    expect((await mails()).map((m) => m.to_email)).toEqual(['a@x.com', 'c@x.com'])
+    expect(await page()).toContain('כל הלקוחות (2)')
+  })
   it('offers all clients or ticked ones', async () => {
     const html = await page()
     for (const id of Object.values(ids)) expect(html).toContain(`name="client" value="${id}"`)
-    expect(html).toContain('כל הלקוחות (3)')
-    expect(html).not.toContain('אישרה מבצעים')
     expect(html).not.toContain('{{')
   })
   it('arrives with the client already ticked from her card', async () => {

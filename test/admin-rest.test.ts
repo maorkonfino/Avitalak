@@ -62,22 +62,22 @@ describe('clients', () => {
 })
 
 describe('messages', () => {
-  it('writes to all clients, each with their own way out, and not again to whoever left', async () => {
+  it('writes to all who agreed, each with their own way out, and not again to whoever left', async () => {
     await upsertClientByEmail(env.DB, { email: 'yes1@x.com', name: 'א', phone: '1', optIn: true })
     await upsertClientByEmail(env.DB, { email: 'yes2@x.com', name: 'ב', phone: '2', optIn: true })
     await upsertClientByEmail(env.DB, { email: 'no@x.com', name: 'ג', phone: '3' })
     await post('/admin/messages', { to: 'all', subject: 'מבצע', body: 'שלום {{name}}' }, owner)
     const sent = await mails('priority = 2')
-    expect(sent.map((m) => m.to_email)).toEqual(['yes1@x.com', 'yes2@x.com', 'no@x.com'])
+    expect(sent.map((m) => m.to_email)).toEqual(['yes1@x.com', 'yes2@x.com'])
     expect(sent[0]!.body).toContain('שלום א')
     const links = sent.map((m) => m.body.match(/\/unsubscribe\/[0-9a-f]+/)![0])
-    expect(new Set(links).size).toBe(3)
+    expect(new Set(links).size).toBe(2)
     expect((await post(links[0]!, {})).status).toBe(200)
     expect((await getClientByEmail(env.DB, 'yes1@x.com'))!.marketing_opt_in).toBe(0)
     expect((await getClientByEmail(env.DB, 'yes2@x.com'))!.marketing_opt_in).toBe(1)
     await env.DB.exec('DELETE FROM outbox')
     await post('/admin/messages', { to: 'all', subject: 'שוב', body: 'b' }, owner)
-    expect((await mails()).map((m) => m.to_email)).toEqual(['yes2@x.com', 'no@x.com'])
+    expect((await mails()).map((m) => m.to_email)).toEqual(['yes2@x.com'])
   })
   it('writes to one client without needing consent', async () => {
     const c = await upsertClientByEmail(env.DB, { email: 'no@x.com', name: 'ג', phone: '3' })

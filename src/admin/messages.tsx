@@ -34,7 +34,7 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
   ).all<Recipient>()
   const stats = (await c.env.DB.prepare(
     `SELECT
-       (SELECT count(*) FROM clients WHERE email IS NOT NULL AND unsubscribed = 0) AS everyone,
+       (SELECT count(*) FROM clients WHERE email IS NOT NULL AND marketing_opt_in = 1 AND unsubscribed = 0) AS everyone,
        (SELECT count(*) FROM clients WHERE email IS NULL) AS unreachable,
        (SELECT count(*) FROM outbox WHERE status = 'queued') AS queued,
        (SELECT count(*) FROM outbox WHERE status = 'sent' AND sent_ms >= ?1) AS today`,
@@ -68,7 +68,7 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
               ))}
             </ul>
             <p class="muted" id="count" />
-            <p class="muted">מי שביקשה הסרה לא תקבל הודעות לקבוצה.{stats.unreachable > 0 && ` ${stats.unreachable} לקוחות בלי דוא"ל לא מופיעות כאן.`}</p>
+            <p class="muted">"כל הלקוחות" נשלח רק למי שאישרה לקבל הודעות.{stats.unreachable > 0 && ` ${stats.unreachable} לקוחות בלי דוא"ל לא מופיעות כאן.`}</p>
           </div>
         </fieldset>
 
@@ -145,8 +145,8 @@ messageAdmin.post('/admin/messages', async (c) => {
   const bulk = draft.to === 'all' || draft.picked.length > 1
   const subject = fromWords(draft.subject)
   const body = fromWords((draft.greet ? 'היי {שם},\n\n' : '') + draft.body)
-  // Whoever asked to be removed gets no group message; a note meant for her alone still arrives.
-  const who = [draft.to === 'all' ? '1' : 'id IN (SELECT value FROM json_each(?6))', ...(bulk ? ['unsubscribed = 0'] : [])].join(' AND ')
+  // "All" means everyone who agreed. Whoever asked to be removed gets no group message; a note meant for her alone still arrives.
+  const who = [draft.to === 'all' ? 'marketing_opt_in = 1' : 'id IN (SELECT value FROM json_each(?6))', ...(bulk ? ['unsubscribed = 0'] : [])].join(' AND ')
   // One statement however many clients; each gets their own name and unsubscribe link.
   const statement = c.env.DB.prepare(
     `INSERT INTO outbox (priority, to_email, subject, body, created_ms)
@@ -157,7 +157,7 @@ messageAdmin.post('/admin/messages', async (c) => {
   const values = [subject, body, c.env.SITE_URL, Date.now(), bulk ? 2 : 1]
   const { meta } = await statement.bind(...values, ...(draft.to === 'all' ? [] : [JSON.stringify(draft.picked)])).run()
   sendSoon(c)
-  return c.redirect(back(meta.changes ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אין דוא״ל, או שביקשו הסרה.'))
+  return c.redirect(back(meta.changes ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אף אחת לא אישרה לקבל הודעות, או שאין דוא״ל.'))
 })
 
 messageAdmin.post('/admin/messages/template', async (c) => {
