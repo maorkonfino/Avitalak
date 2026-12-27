@@ -98,7 +98,7 @@ publicPages.get('/', async (c) => {
         <ul class="items">{treatments.map((t) => <Row t={t} />)}</ul>
       </section>
       <section class="gallery">
-        <h2>{gallery.every(photo.isOwn) ? 'העבודות שלי' : 'השראה'}</h2>
+        <h2>עבודות שלי</h2>
         <div>
           {gallery.map((slot) => <img src={photo.src(slot)} alt="" width="700" height="700" loading="lazy" />)}
         </div>

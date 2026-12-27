@@ -51,13 +51,9 @@ describe('her own photos', () => {
     await post('/admin/photos/hero/remove', {}, owner)
     expect(await home()).toContain('src="/photos/hero.jpg"')
   })
-  it('calls the gallery her work only once all of it is hers', async () => {
-    for (const n of [1, 2, 3]) await upload(`gallery-${n}`, jpeg())
-    expect(await home()).toContain('השראה')
-    await upload('gallery-4', jpeg())
-    const html = await home()
-    expect(html).toContain('העבודות שלי')
-    expect(html).not.toContain('השראה')
+  it('calls the gallery her work', async () => {
+    expect(await home()).toContain('<h2>עבודות שלי</h2>')
+    expect(await home()).not.toContain('השראה')
   })
   it('is for the owner only', async () => {
     const client = await signIn('client@x.com')
