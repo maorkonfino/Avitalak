@@ -14,7 +14,11 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
           <meta name="description" content="אביטל אברמוב קונפינו: גבות, ריסים, ציפורניים, קורסים והשתלמויות. קביעת תור אונליין." />
           <title>{`${title} | Avital`}</title>
           <link rel="icon" href="/icon.png" />
-          <link rel="apple-touch-icon" href="/icon.png" />
+          <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+          {/* Management saves as an app of its own, opening on the calendar. */}
+          <link rel="manifest" href={admin ? '/admin.webmanifest' : '/app.webmanifest'} />
+          <meta name="apple-mobile-web-app-title" content={admin ? 'ניהול' : 'Avital'} />
+          <meta name="theme-color" content="#f8f4f1" />
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
           <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700&display=swap" />
           <link rel="stylesheet" href="/style.css" />
