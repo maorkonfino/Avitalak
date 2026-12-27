@@ -3,8 +3,8 @@ import type { Env } from '../env'
 import { addDays, toLocal, toUtc } from '../lib/time'
 
 /*
- * Reads when she is busy from her Google calendar, through a service account the calendar is shared with
- * as "free/busy only": the site never sees what an event is.
+ * Reads when she is busy from her Google calendar, through a service account the calendar is shared with.
+ * Only free and busy times are asked for; what an event is never gets read. Writing is in events.ts.
  */
 
 type Busy = { start_ms: number; end_ms: number }
@@ -29,12 +29,12 @@ async function call<T>(url: string, init: RequestInit): Promise<T> {
   return res.json<T>()
 }
 
-async function accessToken(env: Env): Promise<string> {
+export async function accessToken(env: Env, scope = SCOPE): Promise<string> {
   const account = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT!) as { client_email: string; private_key: string }
   const der = Uint8Array.from(atob(account.private_key.replace(/-----[^-]+-----|\s/g, '')), (c) => c.charCodeAt(0))
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
   const now = Math.floor(Date.now() / 1000)
-  const claims = { iss: account.client_email, scope: SCOPE, aud: TOKEN_URL, iat: now, exp: now + 3600 }
+  const claims = { iss: account.client_email, scope, aud: TOKEN_URL, iat: now, exp: now + 3600 }
   const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(JSON.stringify(claims))}`
   const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned))
   const { access_token } = await call<{ access_token: string }>(TOKEN_URL, {
@@ -115,10 +115,10 @@ export async function takenInCalendar(env: Env, startMs: number, endMs: number, 
 }
 
 /** When the last good read was, and what went wrong since, if anything. */
-export async function calendarStatus(db: D1Database): Promise<{ ok?: number; error?: string }> {
+export async function calendarStatus(db: D1Database): Promise<{ ok?: number; error?: string; writeError?: string }> {
   const { results } = await db
-    .prepare(`SELECT key, value FROM settings WHERE key IN ('calendarOk', 'calendarError')`)
+    .prepare(`SELECT key, value FROM settings WHERE key IN ('calendarOk', 'calendarError', 'calendarWriteError')`)
     .all<{ key: string; value: string }>()
   const map = new Map(results.map((r) => [r.key, r.value]))
-  return { ok: Number(map.get('calendarOk')) || undefined, error: map.get('calendarError') }
+  return { ok: Number(map.get('calendarOk')) || undefined, error: map.get('calendarError'), writeError: map.get('calendarWriteError') }
 }

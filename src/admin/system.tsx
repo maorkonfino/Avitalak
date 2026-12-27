@@ -1,17 +1,14 @@
 import { Hono, type Context } from 'hono'
-import { hmac } from '../auth/hash'
+import { pushEvents } from '../calendar/events'
 import { calendarConnected, calendarStatus, syncBusy } from '../calendar/google'
-import { between } from '../db/appointments'
 import { getSettings } from '../db/schedule'
-import type { App, Env } from '../env'
+import type { App } from '../env'
 import { gmailConfigured, gmailConnection } from '../mail/gmail'
 import { formatHe, toLocal } from '../lib/time'
 import { readForm } from '../pages/forms'
 import { AdminLayout } from './layout'
 
 export const systemAdmin = new Hono<App>()
-
-export const feedToken = async (env: Env) => (await hmac(env.SESSION_SECRET, 'calendar-feed')).slice(0, 40)
 
 const FIELDS = [
   { key: 'slotStep', label: 'מרווח בין שעות מוצעות (דקות)', min: 5, max: 60 },
@@ -22,7 +19,6 @@ const FIELDS = [
 
 async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 = 200) {
   const settings = await getSettings(c.env.DB)
-  const feed = `${new URL(c.req.url).origin}/calendar/${await feedToken(c.env)}.ics`
   const connected = calendarConnected(c.env)
   const calendar = await calendarStatus(c.env.DB)
   const gmail = gmailConfigured(c.env) ? await gmailConnection(c.env.DB) : null
@@ -44,20 +40,23 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
             <p><a class="button ghost" href="/connect-gmail">{gmail ? 'חיבור מחדש' : 'חיבור ל-Gmail'}</a></p>
           </>
         )}
-        <h2>חסימה לפי יומן Google</h2>
+        <h2>יומן Google</h2>
         {!connected ? (
           <p class="muted">לא מחובר. פגישות ביומן שלך לא חוסמות שעות באתר.</p>
         ) : (
           <>
+            {calendar.writeError && (
+              <p class="error">
+                התורים לא נכתבים ליומן ({calendar.writeError}). צריך לשתף את היומן עם הרשאה "ביצוע שינויים באירועים".
+              </p>
+            )}
             {calendar.error && <p class="error">העדכון האחרון נכשל ({calendar.error}). האתר משתמש במה שנקרא לאחרונה.</p>}
             <p>{calendar.ok ? `מחובר. עודכן לאחרונה: ${formatHe(calendar.ok)}` : 'עדיין לא נקרא מהיומן.'}</p>
+            <p class="muted">תורים שנקבעים באתר נכנסים ליומן שלך.</p>
             <p class="muted">זמנים שבהם את "עסוקה" ביומן לא מוצעים ללקוחות. אירוע של יום שלם צריך לסמן כ"עסוק" כדי שיחסום.</p>
             <form method="post" action="/admin/calendar-sync"><button class="ghost">עדכון עכשיו</button></form>
           </>
         )}
-        <h2>היומן בטלפון</h2>
-        <p>הוסיפי את הכתובת הזו כ"לוח שנה במנוי" באייפון או ביומן Google. היא פרטית: מי שמחזיק בה רואה את התורים.</p>
-        <input readonly dir="ltr" value={feed} aria-label="כתובת היומן" />
         <h2>גיבוי</h2>
         <p><a class="button ghost" href="/admin/backup">הורדת כל הנתונים</a></p>
         <p class="muted">הקובץ מכיל פרטי לקוחות. שמרי אותו במקום בטוח.</p>
@@ -71,6 +70,7 @@ systemAdmin.get('/admin/settings', (c) => settingsPage(c))
 
 systemAdmin.post('/admin/calendar-sync', async (c) => {
   await syncBusy(c.env, Date.now())
+  await pushEvents(c.env)
   return c.redirect('/admin/settings')
 })
 
@@ -98,30 +98,4 @@ systemAdmin.get('/admin/backup', async (c) => {
   const data = Object.fromEntries(BACKUP_TABLES.map((t, i) => [t, results[i]!.results]))
   c.header('content-disposition', `attachment; filename="avital-backup-${toLocal(Date.now()).date}.json"`)
   return c.json(data)
-})
-
-export const feeds = new Hono<App>()
-
-const icsTime = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '')
-const icsText = (v: string) => v.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
-
-feeds.get('/calendar/:file', async (c) => {
-  if (c.req.param('file') !== `${await feedToken(c.env)}.ics`) return c.notFound()
-  const now = Date.now()
-  const list = (await between(c.env.DB, now - 30 * 86_400_000, now + 365 * 86_400_000)).filter((a) => a.status !== 'cancelled')
-  const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//avitalak//booking//HE', 'X-WR-CALNAME:Avital',
-    ...list.flatMap((a) => [
-      'BEGIN:VEVENT',
-      `UID:${a.id}@avitalak`,
-      `DTSTAMP:${icsTime(a.updated_at)}`,
-      `DTSTART:${icsTime(a.start_ms)}`,
-      `DTEND:${icsTime(a.end_ms)}`,
-      `SUMMARY:${icsText(`${a.client_name} · ${a.treatment_name}`)}`,
-      `DESCRIPTION:${icsText(a.client_phone)}`,
-      'END:VEVENT',
-    ]),
-    'END:VCALENDAR',
-  ]
-  return c.body(lines.join('\r\n') + '\r\n', 200, { 'content-type': 'text/calendar; charset=utf-8' })
 })

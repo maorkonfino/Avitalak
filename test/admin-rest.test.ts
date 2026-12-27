@@ -108,16 +108,6 @@ describe('system', () => {
     expect(Object.keys(data).sort()).toEqual(['appointments', 'clients', 'overrides', 'settings', 'templates', 'treatments', 'waitlist', 'weekly_hours'])
     expect(data.clients).toHaveLength(1)
   })
-  it('serves the phone calendar only at its private address', async () => {
-    const c = await createClient(env.DB, { name: 'Dana, B', phone: '1' })
-    await book(env.DB, { clientId: c.id, treatment: (await getTreatment(env.DB, 3))!, startMs: Date.now() + 86_400_000, gapMin: 0 })
-    const settings = await (await get('/admin/settings', owner)).text()
-    const path = settings.match(/\/calendar\/[0-9a-f]+\.ics/)![0]
-    const ics = await (await get(path)).text()
-    expect(ics).toContain('BEGIN:VEVENT')
-    expect(ics).toContain('Dana\\, B')
-    expect((await get('/calendar/0000.ics')).status).toBe(404)
-  })
   it('lists the waiting list', async () => {
     const c = await createClient(env.DB, { name: 'ממתינה', phone: '0501111111' })
     await env.DB.prepare("INSERT INTO waitlist (client_id, treatment_id, date, created_at) VALUES (?, 3, '2099-01-01', 0)").bind(c.id).run()

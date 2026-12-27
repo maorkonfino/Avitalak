@@ -62,16 +62,18 @@ instead of through Resend.
 A password change or withdrawn permission stops sending; messages wait in the queue and ניהול shows a
 warning. The site keeps its own limit of 100 messages a day.
 
-## Block the times she is busy (Google Calendar)
+## Her Google Calendar
 
-The site asks Google only when she is busy, never what the events are. It reads every 5 minutes, and once
-more at the moment of booking. Without the two secrets below the feature is off.
+Appointments are written into her own calendar (moved and removed with them), and times she is busy there
+are not offered to clients. The site asks only for free and busy times, never reads what her events are, and
+changes only the events it made. Busy times are read every 5 minutes and once more at the moment of booking.
+Without the two secrets below the feature is off.
 
 1. At [console.cloud.google.com](https://console.cloud.google.com) create a project (no billing needed) and
    enable **Google Calendar API**.
 2. IAM & Admin, Service Accounts: create one (no roles), then Keys, Add key, JSON. Keep the file private.
 3. In Google Calendar on a computer: her calendar, Settings and sharing, share with the service account's
-   address, permission **See only free/busy**.
+   address, permission **Make changes to events**.
 4. In Cloudflare (the Worker, Settings, Variables and Secrets) add two secrets: `GOOGLE_SERVICE_ACCOUNT`
    (the whole content of the JSON file) and `GOOGLE_CALENDAR_ID` (her calendar's address, usually her Gmail).
 5. In management, under הגדרות, press **עדכון עכשיו**.
