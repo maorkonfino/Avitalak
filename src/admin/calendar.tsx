@@ -11,7 +11,7 @@ import { notify, onFreed, sendSoon } from '../mail/jobs'
 import { readForm, validDate, validEmail, validName, validPhone } from '../pages/forms'
 import { clock } from '../pages/parts'
 import { Grid, openHours } from './grid'
-import { AdminLayout, NoteForm, shortDate, toClock, toMinutes } from './layout'
+import { AdminLayout, NoteForm, TimeSelect, shortDate, toClock, toMinutes } from './layout'
 
 export const calendar = new Hono<App>()
 
@@ -104,7 +104,7 @@ async function newPage(c: Context<App>, q: { treatment?: string; date?: string; 
       <form method="post" action="/admin/appointments" class="panel card-form">
         <div class="fields">
           <label>תאריך<input type="date" name="date" value={date} required /></label>
-          <label>שעה<input type="time" name="time" value={q.time ?? ''} required /></label>
+          <label>שעה<TimeSelect name="time" value={q.time} required /></label>
         </div>
         <label>טיפול
           <select name="treatment" required>
@@ -174,13 +174,13 @@ async function detail(c: Context<App>, error?: string, status: 200 | 409 = 200) 
       <section class="panel">
         <h2><a href={`/admin/clients/${a.client_id}`}>{a.client_name}</a></h2>
         <p>{a.treatment_name} · {price(a.price_ils)}<br />{formatHe(a.start_ms)} {STATUS[a.status]}</p>
-        <div class="row">
+        <div class="split">
           <a class="button" href={waLink(a.client_phone, `היי ${a.client_name}, לגבי התור שלך ב-${formatHe(a.start_ms)}: `)}>וואטסאפ</a>
           <a class="button ghost" href={`tel:${a.client_phone}`}>{a.client_phone}</a>
         </div>
         {a.status !== 'cancelled' && (
           <>
-            <div class="row">
+            <div class="split">
               {started(a) && a.status !== 'done' && act('done', 'בוצע')}
               {started(a) && a.status !== 'no_show' && act('no_show', 'לא הגיעה')}
               {a.status !== 'booked' && act('booked', 'ביטול הסימון')}
@@ -194,7 +194,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 409 = 200) 
             {a.status === 'booked' && (
               <form method="post" action={`/admin/appointments/${a.id}/move`} class="fields">
                 <label>תאריך<input type="date" name="date" value={date} required /></label>
-                <label>שעה<input type="time" name="time" value={toClock(minutes)} required /></label>
+                <label>שעה<TimeSelect name="time" value={toClock(minutes)} required /></label>
                 <button class="ghost">העברה</button>
               </form>
             )}

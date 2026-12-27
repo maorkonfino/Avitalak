@@ -58,11 +58,11 @@ async function page(c: Context<App>, error?: string, status: 200 | 409 = 200) {
             {times[i]!.length === 0 ? (
               <p class="muted">אין כרגע שעה פנויה שמתאימה.</p>
             ) : (
-              <div class="row">
+              <div class="times">
                 {times[i]!.map((ms) => (
                   <form method="post" action={`/admin/waitlist/${w.entry}/book`}>
                     <input type="hidden" name="start" value={String(ms)} />
-                    <button>לקבוע {shortDate(toLocal(ms).date).slice(0, 5)} {clock(ms)}</button>
+                    <button class="ghost"><small>{shortDate(toLocal(ms).date).slice(0, 5)}</small>{clock(ms)}</button>
                   </form>
                 ))}
               </div>

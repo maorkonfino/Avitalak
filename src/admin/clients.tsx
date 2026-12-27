@@ -31,12 +31,14 @@ clientAdmin.get('/admin/clients', async (c) => {
     .all<Client & { last_ms: number | null; next_ms: number | null }>()
   return c.html(
     <AdminLayout title="לקוחות" user={c.get('user')} notice={c.req.query('notice')}>
-      <form method="get" action="/admin/clients" class="row">
+      <form method="get" action="/admin/clients" class="search">
         <input type="search" name="q" value={q} placeholder="שם, טלפון או דוא&quot;ל" aria-label="חיפוש" />
         <button class="ghost">חיפוש</button>
+      </form>
+      <div class="split">
         <a class="button" href="/admin/clients/new">+ לקוחה חדשה</a>
         <a class="button ghost" href="/admin/clients/import">ייבוא מ-Wix</a>
-      </form>
+      </div>
       <ul class="list">
         {results.map((x) => (
           <li>
@@ -155,7 +157,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 400 = 200) 
           {next && <p><strong>התור הבא:</strong> {formatHe(next.start_ms)} · {next.treatment_name}</p>}
           {client.notes && <p class="pre">{client.notes}</p>}
         </div>
-        <div class="row">
+        <div class="split">
           {client.phone && <a class="button" href={waLink(client.phone, `היי ${client.name}, `)}>וואטסאפ</a>}
           {client.phone && <a class="button ghost" href={`tel:${client.phone}`}>חיוג</a>}
           {client.email && <a class="button ghost" href={`/admin/messages?client=${client.id}`}>שליחת מייל</a>}

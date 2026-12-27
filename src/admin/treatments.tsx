@@ -29,7 +29,7 @@ function Editor({ t }: { t?: Treatment }) {
         <input type="number" name="returnWeeks" min={1} max={104} value={String(t?.return_weeks ?? '')} />
       </label>
       <label>תיאור (לא חובה)<textarea name="description" maxlength={3000}>{t?.description ?? ''}</textarea></label>
-      <fieldset class="row">
+      <fieldset class="weekdays">
         <legend>ימים מסוימים בלבד (ריק = כל יום פתוח)</legend>
         {WEEKDAYS.map((d, i) => <label class="check"><input type="checkbox" name={`day${i}`} checked={days.includes(String(i))} />{d}</label>)}
       </fieldset>

@@ -4,7 +4,7 @@ import { getHours } from '../db/schedule'
 import type { App } from '../env'
 import { formatHe, addDays, toLocal, toUtc } from '../lib/time'
 import { readForm, validDate } from '../pages/forms'
-import { AdminLayout, shortDate, toClock, toMinutes } from './layout'
+import { AdminLayout, shortDate, TimeSelect, toClock, toMinutes } from './layout'
 
 export const hoursAdmin = new Hono<App>()
 
@@ -28,25 +28,30 @@ async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}
         </section>
       )}
       <h2>שעות קבועות</h2>
-      <form method="post" action="/admin/hours/weekly">
+      <form method="post" action="/admin/hours/weekly" class="weekly">
         <ul class="list">
           {WEEKDAYS.map((day, i) => (
-            <li class="fields">
+            <li class="day-hours">
               <strong>{day}</strong>
-              {(['a', 'b'] as const).map((part, n) => (
-                <>
-                  <label>{n ? 'ואחרי הפסקה, מ-' : 'מ-'}<input type="time" name={`s${i}${part}`} value={weekly[i]?.[n] ? toClock(weekly[i]![n]!.start) : ''} /></label>
-                  <label>עד<input type="time" name={`e${i}${part}`} value={weekly[i]?.[n] ? toClock(weekly[i]![n]!.end) : ''} /></label>
-                </>
-              ))}
+              {(['a', 'b'] as const).map((part, n) => {
+                const at = weekly[i]?.[n]
+                return (
+                  <>
+                    <span>{n ? 'ועוד' : ''}</span>
+                    <TimeSelect name={`s${i}${part}`} value={at ? toClock(at.start) : ''} label={`${day}, משעה`} />
+                    <span>עד</span>
+                    <TimeSelect name={`e${i}${part}`} value={at ? toClock(at.end) : ''} label={`${day}, עד שעה`} />
+                  </>
+                )
+              })}
             </li>
           ))}
         </ul>
-        <p class="muted">יום בלי שעות הוא יום סגור.</p>
+        <p class="muted">יום בלי שעות הוא יום סגור. השורה "ועוד" היא לשעות אחרי הפסקה.</p>
         <button>שמירת השעות</button>
       </form>
       <h2>חופשה או שעות מיוחדות</h2>
-      <form method="post" action="/admin/hours/override" class="fields">
+      <form method="post" action="/admin/hours/override" class="card-form pairs">
         <label>מתאריך<input type="date" name="date" min={today} required /></label>
         <label>עד תאריך (לא חובה)<input type="date" name="to" min={today} /></label>
         <label>סוג
@@ -55,8 +60,8 @@ async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}
             <option value="open">פתוח בשעות אחרות</option>
           </select>
         </label>
-        <label>משעה<input type="time" name="start" /></label>
-        <label>עד שעה<input type="time" name="end" /></label>
+        <label>משעה<TimeSelect name="start" /></label>
+        <label>עד שעה<TimeSelect name="end" /></label>
         <button>הוספה</button>
       </form>
       <ul class="list">

@@ -19,8 +19,8 @@ async function page(c: Context<App>, error?: string, status: 200 | 400 = 200) {
             <h3>{PHOTO_SLOTS[slot].label}</h3>
             <img class="thumb" src={current.src(slot)} alt="" loading="lazy" />
             <form method="post" action={`/admin/photos/${slot}`} enctype="multipart/form-data">
-              <label>החלפה<input type="file" name="photo" accept="image/*" required /></label>
-              <button>העלאה</button>
+              <label class="button ghost pick">החלפת תמונה<input type="file" name="photo" accept="image/*" required class="sr" /></label>
+              <noscript><button>העלאה</button></noscript>
             </form>
             {current.isOwn(slot) && (
               <form method="post" action={`/admin/photos/${slot}/remove`}><button class="ghost">חזרה לתמונה הקודמת</button></form>

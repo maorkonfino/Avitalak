@@ -44,6 +44,19 @@ export function NoteForm({ id, note, back }: { id: number; note: string; back?: 
   )
 }
 
+const QUARTERS = Array.from({ length: (23 - 6) * 4 + 1 }, (_, i) => toClock(6 * 60 + i * 15))
+
+/** A list rather than the browser's time field, which shows AM and PM on an English-language device. */
+export function TimeSelect({ name, value = '', required, label }: { name: string; value?: string; required?: boolean; label?: string }) {
+  const times = !value || QUARTERS.includes(value) ? QUARTERS : [...QUARTERS, value].sort()
+  return (
+    <select name={name} required={required} aria-label={label} dir="ltr">
+      <option value="">--:--</option>
+      {times.map((t) => <option value={t} selected={t === value}>{t}</option>)}
+    </select>
+  )
+}
+
 export const toMinutes = (v: string): number | null => {
   const m = /^(\d{2}):(\d{2})$/.exec(v)
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null

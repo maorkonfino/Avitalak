@@ -106,7 +106,7 @@ summary { cursor: pointer; }
 .total { text-align: center; font-size: 2.5rem; margin: 0; }
 .bar { height: 6px; background: var(--card); border-radius: 3px; }
 .thumb { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .5rem; }
-input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; border: 0; background: none; font-size: .8rem; }
+input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; border: 0; background: none; font-size: .85rem; }
 
 /* Management */
 .admin main { max-width: 64rem; padding: .75rem; }
@@ -114,8 +114,9 @@ input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; bor
 .bar-head { display: flex; justify-content: space-between; align-items: center; max-width: 64rem; padding: .5rem .75rem 0; }
 .bar-head .logo img { display: block; width: 4.5rem; height: auto; }
 .bar-head span { display: flex; gap: 1rem; font-size: .9rem; }
-.subnav { flex-wrap: nowrap; justify-content: flex-start; gap: .25rem; overflow-x: auto; max-width: none; margin: .5rem 0 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); scrollbar-width: none; }
-.subnav a { flex: 0 0 auto; padding: .5rem .7rem; color: var(--ink); border-bottom: 3px solid transparent; }
+.subnav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; max-width: none; margin: .5rem 0 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); text-align: center; }
+.subnav a { padding: .4rem .2rem; color: var(--ink); border-bottom: 3px solid transparent; white-space: nowrap; font-size: .95rem; }
+@media (min-width: 45rem) { .subnav { grid-template-columns: repeat(10, 1fr); } }
 .subnav a[aria-current] { border-color: var(--accent); font-weight: 700; }
 .admin .card-form { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.25rem; }
 .card-form button { width: 100%; }
@@ -150,3 +151,42 @@ input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; bor
 .cal-now { border-top: 2px solid var(--bad); pointer-events: none; }
 .cal-cancelled { margin-top: .75rem; }
 @media (max-width: 40rem) { .admin main { padding: .5rem; } .cal { grid-template-columns: 2.2rem; } .cal-week .cal-item { font-size: .65rem; padding: 1px 2px; } .cal-week .cal-appt span { display: none; } }
+
+/* One height and look for every field and dropdown. */
+input:not([type=checkbox]):not([type=radio]):not([type=file]), select { height: 2.9rem; min-width: 0; line-height: 1.4; }
+input[type=date] { -webkit-appearance: none; appearance: none; text-align: start; }
+select { -webkit-appearance: none; appearance: none; padding-inline: .75rem 2rem; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a34a21' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat left .6rem center / .9rem; }
+select[dir=ltr] { text-align: center; padding-inline: .5rem 1.6rem; background-position: right .45rem center; }
+input[type=file]::file-selector-button { font: inherit; color: var(--accent); background: transparent; border: 1px solid var(--accent); border-radius: 999px; padding: .35rem 1rem; margin-inline-end: .5rem; cursor: pointer; }
+.admin form:has(label) > button { display: block; width: 100%; margin-top: .75rem; }
+.admin form > .row > button { flex: 1; }
+.split { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .5rem; margin: .75rem 0; }
+.search { display: flex; gap: .5rem; align-items: center; }
+.search input { flex: 1; }
+.search button { flex: 0 0 auto; }
+.weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; border: 0; padding: 0; margin: .75rem 0; }
+.weekdays legend { padding: 0; margin-bottom: .35rem; }
+.weekdays label { display: flex; flex-direction: column; align-items: center; gap: .25rem; margin: 0; padding: .4rem 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.weekdays label:has(:checked) { border-color: var(--accent); background: #f6dfce; }
+.day-hours { display: grid; grid-template-columns: 2.6rem 1fr auto 1fr; gap: .4rem .5rem; align-items: center; }
+.day-hours strong { grid-column: 1 / -1; }
+.day-hours span { font-size: .85rem; opacity: .7; }
+.weekly { max-width: 30rem; margin: 0 auto; }
+.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 .75rem; max-width: 30rem; margin: 0 auto; }
+.pairs label { margin: .35rem 0; min-width: 0; }
+.pairs label:has(select[name=kind]), .pairs > button { grid-column: 1 / -1; }
+.admin h2 { font-size: 1.25rem; font-weight: 600; }
+.times { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-bottom: .75rem; }
+.times form, .times button { width: 100%; margin: 0; }
+.times button { display: flex; flex-direction: column; align-items: center; border-radius: 10px; padding: .3rem 0; line-height: 1.3; }
+.pick { display: block; margin: .5rem 0 0; cursor: pointer; }
+.card form { margin: 0; }
+.card form button.ghost { width: 100%; margin-top: .4rem; }
+.days { scrollbar-width: none; }
+/* The hidden file field must not take the full width that other fields get. */
+.pick { position: relative; overflow: hidden; }
+.pick input[type=file].sr { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.weekly > button { display: block; width: 100%; }
+.split > * { margin: 0; min-width: 0; }
+.split button, .split summary { display: block; width: 100%; }
+.admin .fields > button { grid-column: 1 / -1; width: 100%; }
