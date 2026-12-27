@@ -19,6 +19,9 @@ describe('booking form', () => {
     expect(html).toContain('>קראתי ואני מאשרת את מדיניות הביטולים</label>')
     expect(html.indexOf('ביטול מאוחר יותר')).toBeLessThan(html.indexOf('name="policy"'))
   })
+  it('says what the box is for when it is left empty', async () => {
+    expect(await detailsPage()).toContain('data-error="יש לאשר את מדיניות הביטולים"')
+  })
   it('loads the Hebrew messages for unfilled fields', async () => {
     expect(await detailsPage()).toContain('src="/forms.js"')
   })

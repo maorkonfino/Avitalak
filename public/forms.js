@@ -1,6 +1,7 @@
 // The browser's own "you must fill this" is in its language and breaks into several lines.
 ;(() => {
   const text = (el) => {
+    if (el.dataset.error) return el.dataset.error
     if (el.validity.valueMissing) {
       if (el.type === 'checkbox') return 'יש לסמן את התיבה'
       if (el.type === 'radio' || el.tagName === 'SELECT') return 'יש לבחור אפשרות'

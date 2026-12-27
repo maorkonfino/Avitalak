@@ -93,7 +93,7 @@ function DetailsPage({ t, start, client, email, user, error }: {
             <strong>מדיניות ביטולים</strong>
             {CANCEL_POLICY.split('. ').map((line) => <p>{line.replace(/\.?$/, '.')}</p>)}
           </div>
-          <label class="check"><input type="checkbox" name="policy" required />קראתי ואני מאשרת את מדיניות הביטולים</label>
+          <label class="check"><input type="checkbox" name="policy" required data-error="יש לאשר את מדיניות הביטולים" />קראתי ואני מאשרת את מדיניות הביטולים</label>
           <label class="check"><input type="checkbox" name="optin" checked={!!client?.marketing_opt_in} />אשמח לקבל עדכונים ומבצעים במייל</label>
           <button>{user ? 'קביעת התור' : 'שליחת קוד אישור'}</button>
         </form>
