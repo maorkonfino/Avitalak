@@ -16,15 +16,17 @@ const SECTIONS = [
   ['/admin/settings', 'הגדרות'],
 ]
 
-export function AdminLayout({ title, user, children, notice, error }: {
+export function AdminLayout({ title, user, children, notice, error, bare }: {
   title: string; user: User | null; children?: Child; notice?: string; error?: string
+  /** The page brings its own heading. */
+  bare?: boolean
 }) {
   return (
     <Layout title={title} user={user} admin>
       <nav class="subnav" aria-label="ניהול">
         {SECTIONS.map(([href, label]) => <a href={href} aria-current={label === title ? 'page' : undefined}>{label}</a>)}
       </nav>
-      <h1>{title}</h1>
+      {!bare && <h1>{title}</h1>}
       {notice && <p class="notice" role="status">{notice}</p>}
       {error && <p class="error" role="alert">{error}</p>}
       {children}

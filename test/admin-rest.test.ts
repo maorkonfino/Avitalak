@@ -102,7 +102,7 @@ describe('system', () => {
     const res = await get('/admin/backup', owner)
     expect(res.headers.get('content-disposition')).toContain('attachment')
     const data = (await res.json()) as Record<string, unknown[]>
-    expect(Object.keys(data).sort()).toEqual(['appointments', 'blocks', 'clients', 'overrides', 'settings', 'templates', 'treatments', 'waitlist', 'weekly_hours'])
+    expect(Object.keys(data).sort()).toEqual(['appointments', 'clients', 'overrides', 'settings', 'templates', 'treatments', 'waitlist', 'weekly_hours'])
     expect(data.clients).toHaveLength(1)
   })
   it('serves the phone calendar only at its private address', async () => {

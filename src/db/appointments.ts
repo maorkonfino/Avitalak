@@ -91,13 +91,12 @@ export async function between(db: D1Database, fromMs: number, toMs: number): Pro
   return results
 }
 
-/** Times that are taken in the window: by appointments and, unless `own` is off, by her blocks and Google calendar. */
+/** Times that are taken in the window: by appointments and, unless `own` is off, by her Google calendar. */
 export async function busyBetween(db: D1Database, fromMs: number, toMs: number, exceptId = 0, own = true) {
   const { results } = await db
     .prepare(
       `SELECT start_ms, end_ms FROM appointments WHERE status = 'booked' AND start_ms < ?2 AND end_ms > ?1 AND id != ?3
-       UNION ALL SELECT start_ms, end_ms FROM calendar_busy WHERE ?4 AND start_ms < ?2 AND end_ms > ?1
-       UNION ALL SELECT start_ms, end_ms FROM blocks WHERE ?4 AND start_ms < ?2 AND end_ms > ?1`,
+       UNION ALL SELECT start_ms, end_ms FROM calendar_busy WHERE ?4 AND start_ms < ?2 AND end_ms > ?1`,
     )
     .bind(fromMs, toMs, exceptId, own ? 1 : 0)
     .all<{ start_ms: number; end_ms: number }>()

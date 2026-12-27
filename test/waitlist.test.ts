@@ -50,7 +50,7 @@ describe('waiting list', () => {
   it('stays quiet when nothing is free at that part of the day', async () => {
     await wait({ part: 'evening' })
     await env.DB.exec('DELETE FROM outbox')
-    await env.DB.prepare('INSERT INTO blocks (start_ms, end_ms) VALUES (?, ?)')
+    await env.DB.prepare('INSERT INTO calendar_busy VALUES (?, ?)')
       .bind(slots.find((s) => clock(s) >= 960)!, slots.at(-1)! + 86_000_000 / 10)
       .run()
     await onFreed(env, slots[0]!)

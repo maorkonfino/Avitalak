@@ -21,37 +21,53 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
         </head>
         <body class={admin ? 'admin' : ''}>
           <a class="skip" href="#content">דילוג לתוכן</a>
-          <header>
-            {/* First in the row, so it sits on the right, where Hebrew reading starts. */}
-            <a class="account" href={user ? '/account' : '/login'} aria-label={user ? 'האזור שלי' : 'להתחברות'}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6" />
-              </svg>
-            </a>
-            <a href="/" class="logo">
-              <img src="/logo.avif" alt="avital - כשהיופי טבעי לך" width="136" height="60" />
-            </a>
-            <nav aria-label="ראשי">
-              <a href="/#book">קביעת תור</a>
-              <a href="/courses">קורסים</a>
-              <a href="/about">עלי</a>
-              {user?.isAdmin && <a href="/admin">ניהול</a>}
-            </nav>
-          </header>
-          <main id="content">{children}</main>
-          <footer>
-            <img src="/logo.avif" alt="" width="100" height="44" />
-            <p><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
-            <p><a href={`tel:${CONTACT.phone}`}>{CONTACT.phone}</a></p>
-            <p>{CONTACT.address}</p>
-            <p class="social">
-              <a href={waLink(CONTACT.phone, 'היי אביטל')}>WhatsApp</a>
-              <a href={CONTACT.instagram}>Instagram</a>
-              <a href={CONTACT.facebook}>Facebook</a>
-            </p>
-            <p><a href="/policies">ביטולים, פרטיות ונגישות</a></p>
-          </footer>
+          {admin ? (
+            <>
+              {/* Management is a tool, not the shop front: a slim header and no footer. */}
+              <header class="bar-head">
+                <a href="/admin" class="logo"><img src="/logo.avif" alt="avital ניהול" width="90" height="40" /></a>
+                <span>
+                  <a href="/account">החשבון שלי</a>
+                  <a href="/">לאתר</a>
+                </span>
+              </header>
+              <main id="content">{children}</main>
+            </>
+          ) : (
+            <>
+              <header>
+                {/* First in the row, so it sits on the right, where Hebrew reading starts. */}
+                <a class="account" href={user ? '/account' : '/login'} aria-label={user ? 'האזור שלי' : 'להתחברות'}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6" />
+                  </svg>
+                </a>
+                <a href="/" class="logo">
+                  <img src="/logo.avif" alt="avital - כשהיופי טבעי לך" width="136" height="60" />
+                </a>
+                <nav aria-label="ראשי">
+                  <a href="/#book">קביעת תור</a>
+                  <a href="/courses">קורסים</a>
+                  <a href="/about">עלי</a>
+                  {user?.isAdmin && <a href="/admin">ניהול</a>}
+                </nav>
+              </header>
+              <main id="content">{children}</main>
+              <footer>
+                <img src="/logo.avif" alt="" width="100" height="44" />
+                <p><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
+                <p><a href={`tel:${CONTACT.phone}`}>{CONTACT.phone}</a></p>
+                <p>{CONTACT.address}</p>
+                <p class="social">
+                  <a href={waLink(CONTACT.phone, 'היי אביטל')}>WhatsApp</a>
+                  <a href={CONTACT.instagram}>Instagram</a>
+                  <a href={CONTACT.facebook}>Facebook</a>
+                </p>
+                <p><a href="/policies">ביטולים, פרטיות ונגישות</a></p>
+              </footer>
+            </>
+          )}
         </body>
       </html>
     </>
