@@ -18,6 +18,7 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
           <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
           <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700&display=swap" />
           <link rel="stylesheet" href="/style.css" />
+          <script src="/forms.js" defer></script>
         </head>
         <body class={admin ? 'admin' : ''}>
           <a class="skip" href="#content">דילוג לתוכן</a>

@@ -89,7 +89,11 @@ function DetailsPage({ t, start, client, email, user, error }: {
           <label>שם מלא<input name="name" autocomplete="name" value={client?.name ?? ''} required maxlength={80} /></label>
           <label>טלפון<input name="phone" type="tel" autocomplete="tel" value={client?.phone ?? ''} required /></label>
           <label>דוא"ל<input name="email" type="email" autocomplete="email" value={email} required readonly={!!user} /></label>
-          <label class="check"><input type="checkbox" name="policy" required />קראתי ואני מאשרת: {CANCEL_POLICY}</label>
+          <div class="policy">
+            <strong>מדיניות ביטולים</strong>
+            {CANCEL_POLICY.split('. ').map((line) => <p>{line.replace(/\.?$/, '.')}</p>)}
+          </div>
+          <label class="check"><input type="checkbox" name="policy" required />קראתי ואני מאשרת את מדיניות הביטולים</label>
           <label class="check"><input type="checkbox" name="optin" checked={!!client?.marketing_opt_in} />אשמח לקבל עדכונים ומבצעים במייל</label>
           <button>{user ? 'קביעת התור' : 'שליחת קוד אישור'}</button>
         </form>

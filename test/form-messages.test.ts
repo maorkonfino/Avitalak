@@ -1,0 +1,25 @@
+import { env } from 'cloudflare:test'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { openSlots } from '../src/db/open'
+import { getTreatment } from '../src/db/treatments'
+import { addDays, toLocal } from '../src/lib/time'
+import { get, wipe } from './helpers'
+
+beforeEach(wipe)
+
+async function detailsPage() {
+  const from = addDays(toLocal(Date.now()).date, 3)
+  const open = await openSlots(env.DB, (await getTreatment(env.DB, 3))!, from, addDays(from, 14), Date.now())
+  return (await get(`/book/3/details?start=${[...open][0]![1][0]}`)).text()
+}
+
+describe('booking form', () => {
+  it('keeps the box short, with the policy above it', async () => {
+    const html = await detailsPage()
+    expect(html).toContain('>קראתי ואני מאשרת את מדיניות הביטולים</label>')
+    expect(html.indexOf('ביטול מאוחר יותר')).toBeLessThan(html.indexOf('name="policy"'))
+  })
+  it('loads the Hebrew messages for unfilled fields', async () => {
+    expect(await detailsPage()).toContain('src="/forms.js"')
+  })
+})
