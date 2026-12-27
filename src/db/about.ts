@@ -1,5 +1,6 @@
 /** Her own words about herself, edited in the settings. Until then, these. */
 export const ABOUT = {
+  title: 'נעים להכיר,',
   intro: `אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.
 
 פרפקציוניסטית שלא מתפשרת על איכות, אסתטיקה וסטריליות.`,

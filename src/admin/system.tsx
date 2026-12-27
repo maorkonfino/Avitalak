@@ -23,7 +23,7 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
   const connected = calendarConnected(c.env)
   const calendar = await calendarStatus(c.env.DB)
   const gmail = gmailConfigured(c.env) ? await gmailConnection(c.env.DB) : null
-  const [intro, full] = [await aboutText(c.env.DB, 'intro'), await aboutText(c.env.DB, 'full')]
+  const [title, intro, full] = [await aboutText(c.env.DB, 'title'), await aboutText(c.env.DB, 'intro'), await aboutText(c.env.DB, 'full')]
   return c.html(
     <AdminLayout title="הגדרות" user={c.get('user')} error={error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
       <section class="panel">
@@ -35,6 +35,7 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
         </form>
         <h2>הטקסט עלי</h2>
         <form method="post" action="/admin/settings/about">
+          <label>כותרת<input name="title" value={title} maxlength={80} /></label>
           <label>בדף הבית (קצר)<textarea name="intro" rows={5} maxlength={ABOUT_MAX}>{intro}</textarea></label>
           <label>בדף "עלי"<textarea name="full" rows={16} maxlength={ABOUT_MAX}>{full}</textarea></label>
           <p class="muted">שורה ריקה מתחילה פסקה חדשה. תיבה ריקה מחזירה את הטקסט המקורי.</p>
@@ -101,8 +102,9 @@ systemAdmin.post('/admin/settings', async (c) => {
 
 systemAdmin.post('/admin/settings/about', async (c) => {
   const f = await readForm(c)
-  const [intro, full] = [f('intro'), f('full')]
-  if (Math.max(intro.length, full.length) > ABOUT_MAX) return settingsPage(c, 'הטקסט ארוך מדי.', 400)
+  const [title, intro, full] = [f('title'), f('intro'), f('full')]
+  if (title.length > 80 || Math.max(intro.length, full.length) > ABOUT_MAX) return settingsPage(c, 'הטקסט ארוך מדי.', 400)
+  await saveAbout(c.env.DB, 'title', title)
   await saveAbout(c.env.DB, 'intro', intro)
   await saveAbout(c.env.DB, 'full', full)
   return c.redirect('/admin/settings?saved=1')

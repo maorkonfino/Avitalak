@@ -45,3 +45,16 @@ describe('the main page', () => {
     expect(html).toContain('href="/courses"')
   })
 })
+
+describe('the heading above the words', () => {
+  const heading = (title: string) => post('/admin/settings/about', { title, intro: '', full: '' }, owner)
+
+  it('is hers to change too, and comes back when emptied', async () => {
+    expect(await page('/admin/settings', owner)).toContain('name="title" value="נעים להכיר,"')
+    await heading('קצת עליי')
+    expect(await page('/')).toContain('<h2>קצת עליי</h2>')
+    expect(await page('/about')).toContain('<h2>קצת עליי</h2>')
+    await heading('')
+    expect(await page('/about')).toContain('<h2>נעים להכיר,</h2>')
+  })
+})

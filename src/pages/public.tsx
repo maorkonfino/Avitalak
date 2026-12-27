@@ -46,12 +46,12 @@ function Row({ t }: { t: Treatment }) {
   )
 }
 
-function About({ photo, text }: { photo: string; text: string }) {
+function About({ photo, title, text }: { photo: string; title: string; text: string }) {
   return (
     <section class="about">
       <img src={photo} alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
       <div class="about-text">
-        <h2>נעים להכיר,</h2>
+        <h2>{title}</h2>
         {paragraphs(text).map((p) => <p class="pre">{p}</p>)}
         <a class="button ghost" href={waLink(CONTACT.phone, 'היי אביטל, ')}>צרי איתי קשר</a>
       </div>
@@ -101,7 +101,7 @@ publicPages.get('/', async (c) => {
       <section class="about intro">
         <img src={photo.src('portrait')} alt="אביטל אברמוב קונפינו" width="344" height="442" loading="lazy" />
         <div class="about-text">
-          <h2>נעים להכיר,</h2>
+          <h2>{await aboutText(c.env.DB, 'title')}</h2>
           {paragraphs(await aboutText(c.env.DB, 'intro')).map((p) => <p class="pre">{p}</p>)}
           <a href="/about">לקרוא עוד</a>
         </div>
@@ -125,7 +125,7 @@ publicPages.get('/courses', async (c) => {
 publicPages.get('/about', async (c) =>
   c.html(
     <Layout title="עלי" user={c.get('user')}>
-      <About photo={(await photos(c.env.DB)).src('portrait')} text={await aboutText(c.env.DB, 'full')} />
+      <About photo={(await photos(c.env.DB)).src('portrait')} title={await aboutText(c.env.DB, 'title')} text={await aboutText(c.env.DB, 'full')} />
     </Layout>,
   ),
 )
