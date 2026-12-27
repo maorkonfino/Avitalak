@@ -1,5 +1,6 @@
 import type { Child } from 'hono/jsx'
 import type { User } from '../env'
+import { toClock } from '../lib/time'
 import { Layout } from '../pages/layout'
 
 const SECTIONS = [
@@ -44,6 +45,6 @@ export const toMinutes = (v: string): number | null => {
   return Number(m[1]) * 60 + Number(m[2])
 }
 
-export const toClock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+export { toClock }
 
 export const shortDate = (date: string) => date.split('-').reverse().join('.')

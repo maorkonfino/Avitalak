@@ -69,9 +69,6 @@ textarea { min-height: 7rem; }
 .admin main { max-width: 70rem; }
 .admin header .logo img { width: 6rem; }
 .subnav { border-top: 0; max-width: none; margin-top: 0; }
-.week { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .5rem; }
-.week > section { border: 1px solid var(--line); border-radius: 8px; padding: .5rem; }
-.week h3 { font-size: 1rem; margin: 0 0 .5rem; }
 @media (max-width: 40rem) { h1 { font-size: 1.8rem; } .about-text { padding: 1.25rem; } .grid { grid-template-columns: 1fr 1fr; gap: .5rem; } .card { padding: .75rem; } }
 .panel.wide { max-width: 40rem; }
 .center { text-align: center; }
@@ -108,3 +105,19 @@ summary { cursor: pointer; }
 .history .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; }
 .history p { margin: .25rem 0; }
 .history form { margin: .25rem 0; }
+
+.cal-scroll { overflow-x: auto; margin: 1rem 0; }
+.cal { display: grid; grid-template-columns: 3.25rem; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.cal-week { min-width: 46rem; }
+.cal-head { height: 2.25rem; margin: 0; font-size: .95rem; text-align: center; white-space: nowrap; }
+.cal-hour { height: 60px; font-size: .8rem; opacity: .7; line-height: 1; border-top: 1px solid var(--line); }
+.cal-body { position: relative; background: #e9e1db; border-inline-start: 1px solid var(--line); }
+.cal-open, .cal-slot, .cal-item { position: absolute; right: 0; left: 0; }
+.cal-open { background: #fff; }
+.cal-slot { border-top: 1px solid var(--line); }
+.cal-slot:hover { background: rgb(163 74 33 / 8%); }
+.cal-item { display: block; overflow: hidden; border-radius: 4px; padding: 0 .3rem; font-size: .8rem; line-height: 1.25; text-decoration: none; }
+.cal-busy { background: repeating-linear-gradient(45deg, #d8d2ce, #d8d2ce 6px, #cbc4bf 6px, #cbc4bf 12px); color: var(--ink); pointer-events: none; }
+.cal-block { background: #cbc4bf; color: var(--ink); border: 1px solid #8f837a; }
+.cal-appt { background: #f3ddcd; color: var(--ink); border: 1px solid var(--accent); }
+.cal-appt.no_show { opacity: .6; text-decoration: line-through; }

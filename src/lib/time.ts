@@ -52,3 +52,5 @@ export function addDays(date: string, n: number): string {
 export function formatHe(ms: number): string {
   return heFormat.format(ms)
 }
+
+export const toClock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`

@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { hmac } from '../auth/hash'
 import { calendarConnected, calendarStatus, syncBusy } from '../calendar/google'
 import { between } from '../db/appointments'
+import { blocksBetween } from '../db/blocks'
 import { getSettings } from '../db/schedule'
 import type { App, Env } from '../env'
 import { waLink } from '../lib/text'
@@ -110,7 +111,7 @@ systemAdmin.post('/admin/settings', async (c) => {
 })
 
 // Sign-in codes, sessions and queued mail are left out on purpose.
-const BACKUP_TABLES = ['clients', 'treatments', 'weekly_hours', 'overrides', 'appointments', 'waitlist', 'templates', 'settings']
+const BACKUP_TABLES = ['clients', 'treatments', 'weekly_hours', 'overrides', 'appointments', 'waitlist', 'templates', 'settings', 'blocks']
 
 systemAdmin.get('/admin/backup', async (c) => {
   const results = await c.env.DB.batch(BACKUP_TABLES.map((t) => c.env.DB.prepare(`SELECT * FROM ${t}`)))
@@ -128,6 +129,7 @@ feeds.get('/calendar/:file', async (c) => {
   if (c.req.param('file') !== `${await feedToken(c.env)}.ics`) return c.notFound()
   const now = Date.now()
   const list = (await between(c.env.DB, now - 30 * 86_400_000, now + 365 * 86_400_000)).filter((a) => a.status !== 'cancelled')
+  const blocks = await blocksBetween(c.env.DB, now - 30 * 86_400_000, now + 365 * 86_400_000)
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//avitalak//booking//HE', 'X-WR-CALNAME:Avital',
     ...list.flatMap((a) => [
@@ -138,6 +140,15 @@ feeds.get('/calendar/:file', async (c) => {
       `DTEND:${icsTime(a.end_ms)}`,
       `SUMMARY:${icsText(`${a.client_name} · ${a.treatment_name}`)}`,
       `DESCRIPTION:${icsText(a.client_phone)}`,
+      'END:VEVENT',
+    ]),
+    ...blocks.flatMap((b) => [
+      'BEGIN:VEVENT',
+      `UID:block-${b.id}@avitalak`,
+      `DTSTAMP:${icsTime(b.start_ms)}`,
+      `DTSTART:${icsTime(b.start_ms)}`,
+      `DTEND:${icsTime(b.end_ms)}`,
+      `SUMMARY:${icsText(b.note || 'חסום')}`,
       'END:VEVENT',
     ]),
     'END:VCALENDAR',
