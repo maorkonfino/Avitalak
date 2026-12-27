@@ -1,4 +1,5 @@
 import type { Env } from '../env'
+import { gmailConfigured, gmailConnection, gmailSender } from './gmail'
 import { RetryLater, send } from './resend'
 
 /** 0 = sign-in codes, 1 = appointment mail, 2 = messages to many clients. */
@@ -6,7 +7,7 @@ export type Mail = { to: string; subject: string; body: string; priority: 0 | 1 
 
 const DAILY_LIMIT = 100
 const BULK_LIMIT = 40 // the rest of the day is reserved for codes and appointments
-const PAUSE_MS = 120 // Resend accepts about 10 requests a second
+const PAUSE_MS = 120 // Resend accepts about 10 requests a second, and Gmail more
 const PER_RUN = 20 // stays inside the free plan's per-invocation limits
 const STUCK_MS = 10 * 60_000
 
@@ -45,12 +46,15 @@ export async function flush(env: Env, now: number): Promise<number> {
     .all<{ id: number; priority: number; to_email: string; subject: string; body: string }>()
 
   results.sort((a, b) => a.priority - b.priority || a.id - b.id)
+  // Her Gmail once connected; Resend otherwise. Looked up once, to stay inside the query limit.
+  const gmail = results.length && gmailConfigured(env) ? await gmailConnection(env.DB) : null
+  const deliver = gmail ? gmailSender(env, gmail) : (mail: Parameters<typeof send>[1]) => send(env, mail)
   let sent = 0
   for (const [i, row] of results.entries()) {
     try {
       // Waiting costs no CPU time.
-      if (i > 0 && env.RESEND_API_KEY) await new Promise((done) => setTimeout(done, PAUSE_MS))
-      await send(env, { to: row.to_email, subject: row.subject, body: row.body })
+      if (i > 0 && (gmail || env.RESEND_API_KEY)) await new Promise((done) => setTimeout(done, PAUSE_MS))
+      await deliver({ to: row.to_email, subject: row.subject, body: row.body })
       await env.DB.prepare(`UPDATE outbox SET status = 'sent', sent_ms = ?, error = NULL,
         body = CASE WHEN priority = 0 THEN '' ELSE body END, subject = CASE WHEN priority = 0 THEN '' ELSE subject END WHERE id = ?`).bind(now, row.id).run()
       sent++

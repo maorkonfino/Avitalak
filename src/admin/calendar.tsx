@@ -8,6 +8,7 @@ import { getTreatment, listTreatments } from '../db/treatments'
 import type { App } from '../env'
 import { price, waLink } from '../lib/text'
 import { addDays, formatHe, toLocal, toUtc } from '../lib/time'
+import { gmailConnection } from '../mail/gmail'
 import { notify, onFreed, sendSoon } from '../mail/jobs'
 import { readForm, validDate, validEmail, validName, validPhone } from '../pages/forms'
 import { clock } from '../pages/parts'
@@ -37,9 +38,13 @@ calendar.get('/admin', async (c) => {
     .all<{ start_ms: number; end_ms: number }>()
   const { weekly, overrides } = await getHours(c.env.DB, first, days.at(-1)!)
   const cancelled = appointments.filter((a) => a.status === 'cancelled')
+  const gmail = await gmailConnection(c.env.DB)
   const link = (d: string, view = week ? 'week' : 'day') => `/admin?date=${d}&view=${view}`
   return c.html(
     <AdminLayout title="יומן" user={c.get('user')}>
+      {!!gmail?.broken && (
+        <p class="error" role="alert">האתר לא מצליח לשלוח דוא"ל. <a href="/connect-gmail">לאשר מחדש את Gmail</a></p>
+      )}
       <div class="row">
         <a class="button ghost" href={link(addDays(date, week ? -7 : -1))}>הקודם</a>
         <a class="button ghost" href={link(today)}>היום</a>

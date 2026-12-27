@@ -45,6 +45,24 @@ client the free times that fit, to book in one tap. לחזרה lists clients due
 under טיפולים). סיכום is income by month, from list prices. תמונות replaces the photos on the site; uploaded
 photos live in the database and are not part of the backup download, so keep the originals.
 
+## Send email from her Gmail
+
+The site asks for one permission, to send: it cannot read any mail. Once connected it sends from that address
+instead of through Resend.
+
+1. In the Google Cloud project (the same one as the calendar) enable **Gmail API**.
+2. Google Auth Platform: set up the consent screen, audience **External**, then **Publish app**. Left in
+   "Testing", the permission expires after 7 days.
+3. Clients, create an OAuth client of type **Web application**, with the redirect URI
+   `<SITE_URL>/connect-gmail/callback`.
+4. In Cloudflare add the secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Her address must be in
+   `ADMIN_EMAILS`.
+5. She opens `<SITE_URL>/connect-gmail`, chooses her account, passes the "unverified app" screen
+   (Advanced) and allows sending.
+
+A password change or withdrawn permission stops sending; messages wait in the queue and ניהול shows a
+warning. The site keeps its own limit of 100 messages a day.
+
 ## Block the times she is busy (Google Calendar)
 
 The site asks Google only when she is busy, never what the events are. It reads every 5 minutes, and once

@@ -5,6 +5,7 @@ import { between } from '../db/appointments'
 import { blocksBetween } from '../db/blocks'
 import { getSettings } from '../db/schedule'
 import type { App, Env } from '../env'
+import { gmailConfigured, gmailConnection } from '../mail/gmail'
 import { formatHe, toLocal } from '../lib/time'
 import { readForm } from '../pages/forms'
 import { AdminLayout } from './layout'
@@ -25,6 +26,7 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
   const feed = `${new URL(c.req.url).origin}/calendar/${await feedToken(c.env)}.ics`
   const connected = calendarConnected(c.env)
   const calendar = await calendarStatus(c.env.DB)
+  const gmail = gmailConfigured(c.env) ? await gmailConnection(c.env.DB) : null
   return c.html(
     <AdminLayout title="הגדרות" user={c.get('user')} error={error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
       <section class="panel">
@@ -34,6 +36,15 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
           ))}
           <button>שמירה</button>
         </form>
+        <h2>שליחת דוא"ל</h2>
+        {!gmailConfigured(c.env) ? (
+          <p class="muted">החיבור ל-Gmail עוד לא הוגדר באתר.</p>
+        ) : (
+          <>
+            {gmail?.broken ? <p class="error">ההרשאה של {gmail.email} פגה. צריך לאשר מחדש.</p> : <p>{gmail ? `נשלח מ-${gmail.email}` : 'לא מחובר.'}</p>}
+            <p><a class="button ghost" href="/connect-gmail">{gmail ? 'חיבור מחדש' : 'חיבור ל-Gmail'}</a></p>
+          </>
+        )}
         <h2>חסימה לפי יומן Google</h2>
         {!connected ? (
           <p class="muted">לא מחובר. פגישות ביומן שלך לא חוסמות שעות באתר.</p>
