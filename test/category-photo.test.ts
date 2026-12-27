@@ -104,3 +104,9 @@ describe('under the category tabs', () => {
     expect(await page('/')).not.toContain('class="offer"')
   })
 })
+
+describe('the foot of the page', () => {
+  it('names the cancellation policy as a policy', async () => {
+    expect(await page('/')).toContain('>מדיניות ביטולים, פרטיות ונגישות</a>')
+  })
+})

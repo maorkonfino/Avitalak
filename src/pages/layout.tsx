@@ -68,7 +68,7 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
                   <a href={CONTACT.instagram}>Instagram</a>
                   <a href={CONTACT.facebook}>Facebook</a>
                 </p>
-                <p><a href="/policies">ביטולים, פרטיות ונגישות</a></p>
+                <p><a href="/policies">מדיניות ביטולים, פרטיות ונגישות</a></p>
               </footer>
             </>
           )}
