@@ -56,7 +56,7 @@ calendar.get('/admin', async (c) => {
 
   const link = (d: string) => `/admin?date=${d}${day ? '&view=day' : ''}`
   const step = day ? 1 : 7
-  const title = day ? dayName(date) : range.formatRange(utc(first), utc(week.at(-1)!))
+  const title = day ? dayName(date) : range.formatRange(utc(days[0]!), utc(days.at(-1)!))
   return c.html(
     <AdminLayout title="יומן" user={c.get('user')} bare>
       {!!gmail?.broken && (
