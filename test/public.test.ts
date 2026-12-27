@@ -19,6 +19,25 @@ describe('public pages', () => {
     expect(html).toContain('240 ₪')
     expect(html).toContain('href="/book/3"')
   })
+  it('puts the sign-in icon first in the header, which is the right-hand side in Hebrew', async () => {
+    const { html } = await page('/')
+    expect(html).toMatch(/<header[^>]*><a class="account" href="\/login" aria-label="להתחברות">/)
+    expect(html).not.toContain('>דף בית<')
+  })
+  it('opens with a headline and buttons to book and to WhatsApp', async () => {
+    const hero = (await page('/')).html.match(/<section class="hero">.*?<\/section>/s)![0]
+    expect(hero).toContain('במראה טבעי')
+    expect(hero).toContain('href="#book"')
+    expect(hero).toContain('https://wa.me/972546714655')
+  })
+  it('shows one treatment group at a time, starting with brows, and links onward', async () => {
+    const { html } = await page('/')
+    expect(html).toMatch(/id="cat-brows" checked/)
+    expect(html).not.toContain('id="cat-all"')
+    expect(html).not.toContain('class="card')
+    expect(html).toContain('href="/about"')
+    expect(html).toContain('href="/courses"')
+  })
   it('reflects a price change at once and drops hidden treatments', async () => {
     const t = (await getTreatment(env.DB, 3))!
     await saveTreatment(env.DB, { ...t, price_ils: 257 })

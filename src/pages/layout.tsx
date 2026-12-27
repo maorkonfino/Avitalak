@@ -22,16 +22,21 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
         <body class={admin ? 'admin' : ''}>
           <a class="skip" href="#content">דילוג לתוכן</a>
           <header>
+            {/* First in the row, so it sits on the right, where Hebrew reading starts. */}
+            <a class="account" href={user ? '/account' : '/login'} aria-label={user ? 'האזור שלי' : 'להתחברות'}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6" />
+              </svg>
+            </a>
             <a href="/" class="logo">
-              <img src="/logo.avif" alt="avital - כשהיופי טבעי לך" width="182" height="80" />
+              <img src="/logo.avif" alt="avital - כשהיופי טבעי לך" width="136" height="60" />
             </a>
             <nav aria-label="ראשי">
-              <a href="/">דף בית</a>
               <a href="/#book">קביעת תור</a>
               <a href="/courses">קורסים</a>
               <a href="/about">עלי</a>
               {user?.isAdmin && <a href="/admin">ניהול</a>}
-              <a class="signin" href={user ? '/account' : '/login'}>{user ? 'האזור שלי' : 'להתחברות'}</a>
             </nav>
           </header>
           <main id="content">{children}</main>

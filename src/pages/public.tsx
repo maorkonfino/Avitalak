@@ -26,6 +26,24 @@ function Card({ t }: { t: Treatment }) {
   )
 }
 
+function Row({ t }: { t: Treatment }) {
+  return (
+    <li class={`item ${t.category}`}>
+      <div>
+        <h3>{t.name}</h3>
+        <p>{duration(t.duration_min)} · {price(t.price_ils)}</p>
+        {t.description && (
+          <details>
+            <summary>פרטים</summary>
+            <p class="pre">{t.description}</p>
+          </details>
+        )}
+      </div>
+      <a class="button ghost" href={`/book/${t.id}`} aria-label={`קביעת תור: ${t.name}`}>קבעי תור</a>
+    </li>
+  )
+}
+
 function About() {
   return (
     <section class="about">
@@ -50,23 +68,43 @@ publicPages.get('/', async (c) => {
   const tabs = Object.entries(CATEGORIES).filter(([key]) => key !== 'courses')
   return c.html(
     <Layout title="דף בית" user={c.get('user')}>
+      <section class="hero">
+        <img src="/avital-photo.avif" alt="אביטל אברמוב קונפינו" width="344" height="442" />
+        <div>
+          <h1>גבות, ריסים וציפורניים במראה טבעי</h1>
+          <p>אביטל אברמוב קונפינו · עלי זהב</p>
+          <p class="row">
+            <a class="button" href="#book">לקביעת תור</a>
+            <a class="button ghost" href={waLink(CONTACT.phone, 'היי אביטל, ')}>וואטסאפ</a>
+          </p>
+        </div>
+      </section>
       <section id="book" class="services">
-        <h1>קביעת תור</h1>
+        <h2>מה נעשה היום?</h2>
         <fieldset class="tabs">
-          <legend class="sr">סינון לפי קטגוריה</legend>
-          <label><input type="radio" name="cat" id="cat-all" checked />כל השירותים</label>
+          <legend class="sr">בחירת קטגוריה</legend>
           {tabs.map(([key, label]) => (
-            <label><input type="radio" name="cat" id={`cat-${key}`} />{label}</label>
+            <label><input type="radio" name="cat" id={`cat-${key}`} checked={key === 'brows'} />{key === 'packages' ? 'חבילות' : label}</label>
           ))}
         </fieldset>
-        <div class="grid">{treatments.map((t) => <Card t={t} />)}</div>
+        <ul class="items">{treatments.map((t) => <Row t={t} />)}</ul>
       </section>
       <section class="offer">
         <h2>חבילת מיקרובליידינג</h2>
         <p>{price(1600)}, בתוקף למשך 3 חודשים</p>
         <a class="button" href={waLink(CONTACT.phone, 'היי אביטל, אשמח לפרטים על חבילת המיקרובליידינג')}>לפרטים בוואטסאפ</a>
       </section>
-      <About />
+      <section class="intro">
+        <h2>נעים להכיר,</h2>
+        <p>אביטל אברמוב קונפינו, אומנית שמתעסקת בטיפוח הציפורניים, הגבות והריסים.</p>
+        <p>פרפקציוניסטית שלא מתפשרת על איכות, אסתטיקה וסטריליות.</p>
+        <a href="/about">לקרוא עוד</a>
+      </section>
+      <section class="teaser">
+        <h2>קורסים והשתלמויות</h2>
+        <p>הדרכות והשתלמויות בקליניקה הפרטית ובמכללות.</p>
+        <a class="button ghost" href="/courses">לכל הקורסים</a>
+      </section>
     </Layout>,
   )
 })
