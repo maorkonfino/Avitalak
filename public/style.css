@@ -121,7 +121,8 @@ input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; bor
 .card-form button { width: 100%; }
 
 .cal-bar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .5rem 0; }
-.cal-bar h1 { flex: 1 1 auto; text-align: start; margin: 0; }
+.cal-bar h1 { flex: 0 0 100%; text-align: start; margin: 0; font-size: 1.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-nav { margin-inline-end: auto; }
 .cal-bar .button { padding: .4rem 1.1rem; }
 .cal-nav { display: flex; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 999px; }
 .cal-nav a { text-decoration: none; color: var(--ink); padding: .3rem .8rem; line-height: 1.6; }
