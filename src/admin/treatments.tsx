@@ -54,7 +54,7 @@ function Categories({ categories, used }: { categories: Category[]; used: Set<st
         <button>הוספה</button>
       </form>
       <h2>הקטגוריות</h2>
-      <p class="muted">בחצים קובעים את הסדר באתר. קטגוריה מופיעה באתר אחרי שיש בה טיפול. אפשר למחוק רק קטגוריה ריקה.</p>
+      <p class="muted">בחצים קובעים את הסדר באתר. תמונה לקטגוריה מוסיפים ב<a href="/admin/photos">תמונות</a>. קטגוריה מופיעה באתר אחרי שיש בה טיפול. אפשר למחוק רק קטגוריה ריקה.</p>
       {categories.map((k, i) => (
         <div class="category">
           {k.key !== COURSES && (

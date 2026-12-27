@@ -64,9 +64,6 @@ function About({ photo }: { photo: string }) {
   )
 }
 
-/** Categories with a photo of their own on the home page. */
-const PICTURED = ['brows', 'lashes', 'nails']
-
 publicPages.get('/', async (c) => {
   const treatments = (await listTreatments(c.env.DB)).filter((t) => t.category !== 'courses')
   const tabs = (await listCategories(c.env.DB)).filter((k) => k.key !== COURSES && treatments.some((t) => t.category === k.key))
@@ -91,9 +88,9 @@ publicPages.get('/', async (c) => {
         <fieldset class="tabs">
           <legend class="sr">בחירת קטגוריה</legend>
           {tabs.map(({ key, name: label }, i) => (
-            <label class={PICTURED.includes(key) ? 'pictured' : ''}>
+            <label class={photo.src(key) ? 'pictured' : ''}>
               <input type="radio" name="cat" id={`cat-${key}`} checked={i === 0} />
-              {PICTURED.includes(key) && <img src={photo.src(key as Slot)} alt="" width="500" height="500" />}
+              {photo.src(key) && <img src={photo.src(key)} alt="" width="500" height="500" />}
               {label}
             </label>
           ))}

@@ -1,29 +1,40 @@
 import { Hono, type Context } from 'hono'
 import { isSlot, PHOTO_SLOTS, photos, type Slot } from '../db/photos'
+import { COURSES, listCategories } from '../db/treatments'
 import type { App } from '../env'
 import { AdminLayout } from './layout'
 
 export const photoAdmin = new Hono<App>()
+
+/** The fixed places, then a picture for each category tab she added. */
+async function places(db: D1Database) {
+  const added = (await listCategories(db)).filter((k) => k.key !== COURSES && !isSlot(k.key))
+  return [
+    ...(Object.keys(PHOTO_SLOTS) as Slot[]).map((slot) => ({ slot: slot as string, label: PHOTO_SLOTS[slot].label as string })),
+    ...added.map((k) => ({ slot: k.key, label: `קטגוריה: ${k.name}` })),
+  ]
+}
 
 /** The page shrinks photos well below this before sending; it keeps serving them within the Worker's CPU time. */
 const MAX_BYTES = 400_000
 
 async function page(c: Context<App>, error?: string, status: 200 | 400 = 200) {
   const current = await photos(c.env.DB)
+  const list = await places(c.env.DB)
   return c.html(
     <AdminLayout title="תמונות" user={c.get('user')} error={error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
       <p class="muted">בוחרים תמונה והיא עולה מיד לאתר.</p>
       <div class="grid">
-        {(Object.keys(PHOTO_SLOTS) as Slot[]).map((slot) => (
+        {list.map(({ slot, label }) => (
           <section class="card">
-            <h3>{PHOTO_SLOTS[slot].label}</h3>
-            <img class="thumb" src={current.src(slot)} alt="" loading="lazy" />
+            <h3>{label}</h3>
+            {current.src(slot) ? <img class="thumb" src={current.src(slot)} alt="" loading="lazy" /> : <p class="muted">אין תמונה</p>}
             <form method="post" action={`/admin/photos/${slot}`} enctype="multipart/form-data">
-              <label class="button ghost pick">החלפת תמונה<input type="file" name="photo" accept="image/*" required class="sr" /></label>
+              <label class="button ghost pick">{current.src(slot) ? 'החלפת תמונה' : 'הוספת תמונה'}<input type="file" name="photo" accept="image/*" required class="sr" /></label>
               <noscript><button>העלאה</button></noscript>
             </form>
             {current.isOwn(slot) && (
-              <form method="post" action={`/admin/photos/${slot}/remove`}><button class="ghost">חזרה לתמונה הקודמת</button></form>
+              <form method="post" action={`/admin/photos/${slot}/remove`}><button class="ghost">{isSlot(slot) ? 'חזרה לתמונה הקודמת' : 'הסרת התמונה'}</button></form>
             )}
           </section>
         ))}
@@ -52,7 +63,7 @@ function toBase64(bytes: Uint8Array): string {
 
 photoAdmin.post('/admin/photos/:slot', async (c) => {
   const slot = c.req.param('slot')
-  if (!isSlot(slot)) return c.notFound()
+  if (!(await places(c.env.DB)).some((p) => p.slot === slot)) return c.notFound()
   const { photo } = await c.req.parseBody()
   if (!(photo instanceof File) || photo.size > MAX_BYTES) return page(c, 'התמונה גדולה מדי. נסי שוב או בחרי תמונה אחרת.', 400)
   const bytes = new Uint8Array(await photo.arrayBuffer())

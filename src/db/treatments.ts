@@ -39,6 +39,7 @@ export async function deleteCategory(db: D1Database, key: string): Promise<boole
     .prepare('DELETE FROM categories WHERE key = ?1 AND NOT EXISTS (SELECT 1 FROM treatments WHERE category = ?1 AND removed = 0)')
     .bind(key)
     .run()
+  if (meta.changes) await db.prepare('DELETE FROM photos WHERE slot = ?').bind(key).run()
   return meta.changes > 0
 }
 

@@ -20,7 +20,8 @@ export async function photos(db: D1Database) {
   const { results } = await db.prepare('SELECT slot, updated_at FROM photos').all<{ slot: string; updated_at: number }>()
   const own = new Map(results.map((r) => [r.slot, r.updated_at]))
   return {
-    src: (slot: Slot) => (own.has(slot) ? `/photo/${slot}?v=${own.get(slot)}` : PHOTO_SLOTS[slot].original),
-    isOwn: (slot: Slot) => own.has(slot),
+    /** A category she added has no stand-in: empty until she uploads one. */
+    src: (slot: string) => (own.has(slot) ? `/photo/${slot}?v=${own.get(slot)}` : isSlot(slot) ? PHOTO_SLOTS[slot].original : ''),
+    isOwn: (slot: string) => own.has(slot),
   }
 }
