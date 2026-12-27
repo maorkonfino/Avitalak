@@ -88,7 +88,7 @@ describe('waiting list', () => {
         return typeof value === 'function' ? value.bind(db) : value
       },
     })
-    await onFreed({ ...env, DB: counted }, slots[0]!)
+    await onFreed({ ...env, DB: counted }, { start_ms: slots[0]!, end_ms: slots[0]! + 60 * 60_000 })
     expect(queries).toBeLessThanOrEqual(10)
     expect(await mails()).toHaveLength(1)
   })

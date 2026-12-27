@@ -211,7 +211,7 @@ account.post('/account/:id/move', requireUser, async (c) => {
     return c.redirect(`/account/${a.id}/move?taken=1`)
   }
   await notify(c.env, 'moved', a.id, true)
-  await onFreed(c.env, a.start_ms)
+  await onFreed(c.env, a)
   sendSoon(c)
   return c.redirect('/account?done=moved')
 })
@@ -222,7 +222,7 @@ account.post('/account/:id/cancel', requireUser, async (c) => {
   if (!canClientChange(a.start_ms, Date.now())) return accountPage(c, { error: TOO_LATE, status: 400 })
   await setStatus(c.env.DB, a.id, 'cancelled')
   await notify(c.env, 'cancelled', a.id, true)
-  await onFreed(c.env, a.start_ms)
+  await onFreed(c.env, a)
   sendSoon(c)
   return c.redirect('/account?done=cancelled')
 })

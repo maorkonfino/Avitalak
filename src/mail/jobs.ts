@@ -37,10 +37,12 @@ export async function notify(env: Env, kind: keyof typeof EVENTS, apptId: number
 }
 
 /**
- * Tells everyone waiting for that date, if their treatment now fits at the part of the day they asked for.
+ * Tells those waiting for that date for whom the freed time itself opened a booking: their treatment now
+ * fits over it, at the part of the day they asked for. The email names that start time.
  * The number of queries does not grow with the waiting list (the free plan allows 50 a request).
  */
-export async function onFreed(env: Env, startMs: number): Promise<void> {
+export async function onFreed(env: Env, freed: { start_ms: number; end_ms: number }): Promise<void> {
+  const { start_ms: startMs, end_ms: endMs } = freed
   const now = Date.now()
   if (startMs <= now) return
   const { date } = toLocal(startMs)
@@ -57,8 +59,13 @@ export async function onFreed(env: Env, startMs: number): Promise<void> {
   const template = await getTemplate(env.DB, 'freed')
   const mails = new Map<number, Mail>()
   for (const w of results) {
-    if (!fits.get(w.id)?.some((s) => inPart(s, w.part)) || mails.has(w.client_id)) continue
-    const vars = { name: w.client_name, treatment: w.name, when: formatHe(startMs), link: `${env.SITE_URL}/book/${w.id}?date=${date}` }
+    // A start that runs into the freed time was blocked until now.
+    const opened = (fits.get(w.id) ?? []).filter(
+      (s) => s < endMs && s + w.duration_min * 60_000 > startMs && inPart(s, w.part),
+    )
+    if (!opened.length || mails.has(w.client_id)) continue
+    const when = formatHe(opened.includes(startMs) ? startMs : opened[0]!)
+    const vars = { name: w.client_name, treatment: w.name, when, link: `${env.SITE_URL}/book/${w.id}?date=${date}` }
     mails.set(w.client_id, {
       to: w.email,
       priority: 1,

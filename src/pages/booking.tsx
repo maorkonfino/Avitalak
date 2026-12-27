@@ -69,7 +69,6 @@ async function picker(c: Context<App>, t: Treatment, opts: { date?: string; erro
             <p><a href={`/login?next=/book/${t.id}`}>התחברי</a> ונעדכן אותך במייל אם יתפנה מקום.</p>
           )}
         </details>
-        <p class="muted">{CANCEL_POLICY}</p>
       </section>
     </Layout>,
   )

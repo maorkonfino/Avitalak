@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createClient, getClientByEmail } from '../src/db/clients'
 import { openSlots } from '../src/db/open'
 import { getTreatment, type Treatment } from '../src/db/treatments'
-import { addDays, toLocal } from '../src/lib/time'
+import { addDays, formatHe, toLocal } from '../src/lib/time'
 import { onFreed } from '../src/mail/jobs'
 import { get, mails, post, signIn, wipe } from './helpers'
 
@@ -22,6 +22,7 @@ beforeEach(async () => {
 })
 
 const clock = (ms: number) => toLocal(ms).minutes
+const freed = (start: number) => ({ start_ms: start, end_ms: start + treatment.duration_min * 60_000 })
 type Entry = { id: number; date: string; date_to: string | null; part: string }
 const entries = async () => (await env.DB.prepare('SELECT * FROM waitlist').all<Entry>()).results
 
@@ -44,8 +45,26 @@ describe('waiting list', () => {
   it('emails when a time frees up inside the range, at the wanted part of the day', async () => {
     await wait({ date: addDays(date, -1), dateTo: date, part: 'evening' })
     await env.DB.exec('DELETE FROM outbox')
-    await onFreed(env, slots[0]!)
+    await onFreed(env, freed(slots.find((s) => clock(s) >= 960)!))
     expect(await mails(`to_email = 'dana@x.com'`)).toHaveLength(1)
+  })
+  it('stays quiet when the freed time is not one she asked for, even with other times free', async () => {
+    await wait({ part: 'evening' })
+    await env.DB.exec('DELETE FROM outbox')
+    await onFreed(env, freed(slots.find((s) => clock(s) < 720)!))
+    expect(await mails(`to_email = 'dana@x.com'`)).toHaveLength(0)
+  })
+  it('names the time she can book, not where the cancelled appointment began', async () => {
+    await wait({ part: 'noon' })
+    await env.DB.exec('DELETE FROM outbox')
+    const noon = slots.find((s) => clock(s) === 720)!
+    await onFreed(env, { start_ms: noon - 30 * 60_000, end_ms: noon + 60 * 60_000 })
+    const [mail] = await mails(`to_email = 'dana@x.com'`)
+    expect(mail!.body).toContain(formatHe(noon))
+    expect(mail!.body).not.toContain(formatHe(noon - 30 * 60_000))
+  })
+  it('keeps the cancellation policy off the page for picking a time', async () => {
+    expect(await (await get('/book/3')).text()).not.toContain('ביטול מאוחר יותר')
   })
   it('stays quiet when nothing is free at that part of the day', async () => {
     await wait({ part: 'evening' })
@@ -53,7 +72,7 @@ describe('waiting list', () => {
     await env.DB.prepare('INSERT INTO calendar_busy VALUES (?, ?)')
       .bind(slots.find((s) => clock(s) >= 960)!, slots.at(-1)! + 86_000_000 / 10)
       .run()
-    await onFreed(env, slots[0]!)
+    await onFreed(env, freed(slots.find((s) => clock(s) >= 960)!))
     expect(await mails(`to_email = 'dana@x.com'`)).toHaveLength(0)
   })
   it('shows her matching times and books one in a tap', async () => {

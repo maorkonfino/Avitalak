@@ -214,7 +214,7 @@ calendar.post('/admin/appointments/:id/move', async (c) => {
   const { gapMin } = await getSettings(c.env.DB)
   if (!(await move(c.env.DB, a.id, start, gapMin))) return detail(c, TAKEN, 409)
   await notify(c.env, 'moved', a.id, false)
-  await onFreed(c.env, a.start_ms)
+  await onFreed(c.env, a)
   sendSoon(c)
   return c.redirect(`/admin/appointments/${a.id}`)
 })
@@ -227,7 +227,7 @@ calendar.post('/admin/appointments/:id/status', async (c) => {
   if (a.status === 'booked' && next === 'cancelled') {
     await setStatus(c.env.DB, a.id, 'cancelled')
     await notify(c.env, 'cancelled', a.id, false)
-    await onFreed(c.env, a.start_ms)
+    await onFreed(c.env, a)
     sendSoon(c)
   } else if (a.status !== 'cancelled' && (next === 'done' || next === 'no_show') && started(a)) {
     await setStatus(c.env.DB, a.id, next)
