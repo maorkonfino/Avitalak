@@ -9,7 +9,7 @@ import { parseClientsCsv } from '../src/lib/csv'
 import { addDays, toLocal } from '../src/lib/time'
 import { onFreed } from '../src/mail/jobs'
 import { enqueue, flush } from '../src/mail/outbox'
-import { mails, post, signIn, wipe } from './helpers'
+import { mails, post, signIn, wipe, whileFull } from './helpers'
 
 const NOW = Date.UTC(2027, 0, 10, 8, 0)
 let treatment: Treatment
@@ -94,9 +94,11 @@ describe('waiting list', () => {
   })
   it('takes at most 5 entries per client', async () => {
     const cookie = await signIn('a@x.com')
-    for (let i = 0; i < 8; i++) {
-      await post('/waitlist', { treatment: '3', date: addDays(date, i), name: 'א', phone: '0501234567' }, cookie)
-    }
+    await whileFull(async () => {
+      for (let i = 0; i < 8; i++) {
+        await post('/waitlist', { treatment: '3', date: addDays(date, i), name: 'א', phone: '0501234567' }, cookie)
+      }
+    })
     expect((await env.DB.prepare('SELECT count(*) AS n FROM waitlist').first<{ n: number }>())!.n).toBe(5)
   })
 })

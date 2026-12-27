@@ -5,7 +5,7 @@ import { createClient, getClientByEmail, upsertClientByEmail } from '../src/db/c
 import { openSlots } from '../src/db/open'
 import { getTreatment, type Treatment } from '../src/db/treatments'
 import { addDays, toLocal, toUtc } from '../src/lib/time'
-import { codeFor, get, mails, post, signIn, wipe } from './helpers'
+import { codeFor, get, mails, post, signIn, wipe, whileFull } from './helpers'
 
 let treatment: Treatment
 let date: string
@@ -119,7 +119,7 @@ describe('my account', () => {
   })
   it('emails the waiting list when a time is freed', async () => {
     const waiting = await signIn('wait@x.com')
-    await post('/waitlist', { treatment: '3', date, name: 'ממתינה', phone: '0502222222' }, waiting)
+    await whileFull(() => post('/waitlist', { treatment: '3', date, name: 'ממתינה', phone: '0502222222' }, waiting))
     const cookie = await bookAs('dana@x.com', slots[0]!)
     await post(`/account/${(await apptOf('dana@x.com')).id}/cancel`, {}, cookie)
     expect((await mails(`to_email = 'wait@x.com' AND priority = 1`))).toHaveLength(1)

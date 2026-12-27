@@ -11,7 +11,7 @@ import { getTreatment, type Treatment } from '../db/treatments'
 import type { App } from '../env'
 import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
-import { isPart, MAX_RANGE_DAYS, PARTS } from '../lib/waitlist'
+import { inPart, isPart, MAX_RANGE_DAYS, PARTS, type Part } from '../lib/waitlist'
 import { notify, sendSoon, tooManyChanges } from '../mail/jobs'
 import { clientIp, localPath, readForm, validDate, validEmail, validName, validPhone } from './forms'
 import { Layout } from './layout'
@@ -22,6 +22,8 @@ export const booking = new Hono<App>()
 const TAKEN = 'השעה הזו כבר לא פנויה. בחרי שעה אחרת.'
 const MAX_UPCOMING = 4
 const MAX_WAITING = 5
+/** How many already-free times are shown to someone asking to wait. */
+const OFFERED = 6
 const BUSY_DAY = `יש הרבה שינויים היום. לקביעה נוספת צרי קשר: ${CONTACT.phone}`
 const TOO_MANY = `יש לך כבר ${MAX_UPCOMING} תורים קרובים. לתור נוסף צרי קשר: ${CONTACT.phone}`
 
@@ -30,7 +32,7 @@ async function findTreatment(c: Context<App>): Promise<Treatment | null> {
   return t?.active ? t : null
 }
 
-async function picker(c: Context<App>, t: Treatment, opts: { date?: string; error?: string; notice?: string } = {}) {
+async function picker(c: Context<App>, t: Treatment, opts: { date?: string; error?: string; notice?: string; free?: number[] } = {}) {
   const now = Date.now()
   const today = toLocal(now).date
   const { horizonDays } = await getSettings(c.env.DB)
@@ -46,6 +48,12 @@ async function picker(c: Context<App>, t: Treatment, opts: { date?: string; erro
         {t.description && <p class="pre">{t.description}</p>}
         {opts.error && <p class="error" role="alert">{opts.error}</p>}
         {opts.notice && <p class="notice" role="status">{opts.notice}</p>}
+        {opts.free && (
+          <div class="notice" role="status">
+            <p>יש כבר שעות פנויות בזמן שביקשת, אפשר לקבוע עכשיו:</p>
+            <ul>{opts.free.map((ms) => <li><a href={`/book/${t.id}/details?start=${ms}`}>{formatHe(ms)}</a></li>)}</ul>
+          </div>
+        )}
         <SlotPicker open={open} date={date} href={(d) => `/book/${t.id}?date=${d}`} action={`/book/${t.id}/details`} method="get" submit="המשך" />
         <details class="waitlist">
           <summary>לא מצאת מועד מתאים? הצטרפי לרשימת ההמתנה</summary>
@@ -219,7 +227,11 @@ booking.post('/waitlist', requireUser, async (c) => {
   if (!validDate(dateTo) || dateTo < date || dateTo > addDays(date, MAX_RANGE_DAYS)) {
     return picker(c, t, { error: `טווח התאריכים צריך להיות עד ${MAX_RANGE_DAYS} ימים.` })
   }
-  const part = isPart(f('part')) ? f('part') : 'any'
+  const part: Part = isPart(f('part')) ? (f('part') as Part) : 'any'
+  // Emails go out only when a time frees up, so waiting for one that is free now would be waiting for nothing.
+  const open = await openSlots(c.env.DB, t, date, dateTo, Date.now())
+  const free = [...open.values()].flat().filter((ms) => inPart(ms, part)).slice(0, OFFERED)
+  if (free.length) return picker(c, t, { free, date: toLocal(free[0]!).date })
   let client = await getClientByEmail(c.env.DB, user.email)
   if (!client) {
     if (!validName(f('name')) || !validPhone(f('phone'))) return picker(c, t, { error: 'חסרים שם או טלפון.' })

@@ -5,7 +5,7 @@ import { openSlots } from '../src/db/open'
 import { getTreatment, type Treatment } from '../src/db/treatments'
 import { addDays, formatHe, toLocal } from '../src/lib/time'
 import { onFreed } from '../src/mail/jobs'
-import { get, mails, post, signIn, wipe } from './helpers'
+import { get, mails, post, signIn, whileFull, wipe } from './helpers'
 
 let owner: string
 let treatment: Treatment
@@ -28,11 +28,23 @@ const entries = async () => (await env.DB.prepare('SELECT * FROM waitlist').all<
 
 async function wait(extra: Record<string, string>, email = 'dana@x.com') {
   const cookie = await signIn(email)
-  const res = await post('/waitlist', { treatment: '3', date, name: 'ממתינה', phone: '0502222222', ...extra }, cookie)
+  const res = await whileFull(() => join(cookie, extra))
   return { cookie, res }
 }
+const join = (cookie: string, extra: Record<string, string>) =>
+  post('/waitlist', { treatment: '3', date, name: 'ממתינה', phone: '0502222222', ...extra }, cookie)
 
 describe('waiting list', () => {
+  it('offers times that are already free instead of adding her', async () => {
+    const res = await join(await signIn('dana@x.com'), { part: 'noon' })
+    const html = await res.text()
+    expect(html).toContain('יש כבר שעות פנויות')
+    const offered = [...html.matchAll(/details\?start=(\d+)/g)].map((m) => Number(m[1]))
+    expect(offered.length).toBeGreaterThan(0)
+    expect(offered.length).toBeLessThanOrEqual(6)
+    for (const s of offered) expect(toLocal(s).date === date && clock(s) >= 720 && clock(s) < 960).toBe(true)
+    expect(await entries()).toHaveLength(0)
+  })
   it('takes a range of dates and a part of the day', async () => {
     await wait({ dateTo: addDays(date, 6), part: 'morning' })
     expect(await entries()).toMatchObject([{ date, date_to: addDays(date, 6), part: 'morning' }])

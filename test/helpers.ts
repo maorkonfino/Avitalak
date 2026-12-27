@@ -46,3 +46,11 @@ export async function wipe() {
   }
   await env.DB.exec(`DELETE FROM settings WHERE key LIKE 'calendar%'`)
 }
+
+/** Joining the waiting list is only for times that are full: her calendar is busy while this runs. */
+export async function whileFull<T>(run: () => T | Promise<T>): Promise<T> {
+  await env.DB.prepare('INSERT INTO calendar_busy VALUES (0, ?)').bind(Date.now() + 500 * 86_400_000).run()
+  const result = await run()
+  await env.DB.exec('DELETE FROM calendar_busy')
+  return result
+}
