@@ -20,6 +20,16 @@ describe('closing dates', () => {
     expect(await (await get('/admin/hours', owner)).text()).toContain(to.split('-').reverse().join('.'))
   })
 
+  it('takes single days in April or May, as her form sends them', async () => {
+    for (const days of [105, 140]) {
+      const date = addDays(today, days)
+      const res = await post('/admin/hours/override', { date, to: '', kind: 'closed', start: '', end: '' }, owner)
+      expect(res.status).toBe(302)
+      expect(await env.DB.prepare('SELECT closed FROM overrides WHERE date = ?').bind(date).first('closed')).toBe(1)
+      expect(await (await get(res.headers.get('location')!, owner)).text()).toContain(date.split('-').reverse().join('.'))
+    }
+  })
+
   it('still catches a mistyped year', async () => {
     expect((await close(today, addDays(today, 30_000))).status).toBe(400)
   })
