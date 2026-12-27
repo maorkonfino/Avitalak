@@ -36,7 +36,7 @@ export async function moveCategory(db: D1Database, key: string, to: 'up' | 'down
 export async function deleteCategory(db: D1Database, key: string): Promise<boolean> {
   if (key === COURSES) return false
   const { meta } = await db
-    .prepare('DELETE FROM categories WHERE key = ?1 AND NOT EXISTS (SELECT 1 FROM treatments WHERE category = ?1)')
+    .prepare('DELETE FROM categories WHERE key = ?1 AND NOT EXISTS (SELECT 1 FROM treatments WHERE category = ?1 AND removed = 0)')
     .bind(key)
     .run()
   return meta.changes > 0
@@ -56,7 +56,7 @@ export type Treatment = {
 }
 
 export async function listTreatments(db: D1Database, opts: { includeHidden?: boolean } = {}): Promise<Treatment[]> {
-  const where = opts.includeHidden ? '' : 'WHERE active = 1'
+  const where = opts.includeHidden ? 'WHERE removed = 0' : 'WHERE removed = 0 AND active = 1'
   const { results } = await db.prepare(`SELECT * FROM treatments ${where} ORDER BY sort, id`).all<Treatment>()
   return results
 }
@@ -71,4 +71,20 @@ export async function saveTreatment(db: D1Database, t: Omit<Treatment, 'id'> & {
     ? `UPDATE treatments SET name=?, category=?, duration_min=?, price_ils=?, description=?, sort=?, active=?, days=? WHERE id=?`
     : `INSERT INTO treatments (name, category, duration_min, price_ils, description, sort, active, days) VALUES (?,?,?,?,?,?,?,?)`
   await db.prepare(sql).bind(...values, ...(t.id ? [t.id] : [])).run()
+}
+
+/** Gone from every list and from the site; appointments that name it stay as they are. */
+export async function removeTreatment(db: D1Database, id: number): Promise<void> {
+  await db.batch([
+    db.prepare('UPDATE treatments SET removed = 1, active = 0 WHERE id = ?').bind(id),
+    db.prepare('DELETE FROM waitlist WHERE treatment_id = ?').bind(id),
+  ])
+}
+
+export async function comingFor(db: D1Database, treatmentId: number, now: number): Promise<number> {
+  const row = await db
+    .prepare(`SELECT count(*) AS n FROM appointments WHERE treatment_id = ? AND status = 'booked' AND start_ms > ?`)
+    .bind(treatmentId, now)
+    .first<{ n: number }>()
+  return row!.n
 }
