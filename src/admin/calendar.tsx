@@ -24,6 +24,13 @@ const range = new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', day: 'numeric'
 const utc = (date: string) => new Date(`${date}T00:00:00Z`)
 const weekday = new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', weekday: 'narrow' })
 
+/** Drawn, not typed: browsers flip the ‹ › characters in Hebrew text. */
+const Chevron = ({ to }: { to: 'left' | 'right' }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+    <path d={to === 'right' ? 'M9 5l7 7-7 7' : 'M15 5l-7 7 7 7'} />
+  </svg>
+)
+
 calendar.get('/admin', async (c) => {
   const today = toLocal(Date.now()).date
   const asked = c.req.query('date') ?? ''
@@ -59,9 +66,9 @@ calendar.get('/admin', async (c) => {
         <h1>{title}</h1>
         <div class="cal-nav">
           {/* Right to left, so the arrow pointing right goes back in time. */}
-          <a class="icon" href={link(addDays(date, -step))} aria-label="הקודם">›</a>
+          <a class="icon" href={link(addDays(date, -step))} aria-label="הקודם"><Chevron to="right" /></a>
           <a class="today" href={link(today)}>היום</a>
-          <a class="icon" href={link(addDays(date, step))} aria-label="הבא">‹</a>
+          <a class="icon" href={link(addDays(date, step))} aria-label="הבא"><Chevron to="left" /></a>
         </div>
         <a class="button" href={`/admin/appointments/new?date=${date < today ? today : date}`}>+ תור</a>
       </div>
