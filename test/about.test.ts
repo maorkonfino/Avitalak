@@ -37,3 +37,11 @@ describe('the words about her', () => {
     expect(await page('/')).not.toContain('פריצה')
   })
 })
+
+describe('the main page', () => {
+  it('leaves the courses to their own page', async () => {
+    const html = await page('/')
+    expect(html).not.toContain('class="teaser"')
+    expect(html).toContain('href="/courses"')
+  })
+})

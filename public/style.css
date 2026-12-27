@@ -78,7 +78,7 @@ summary { cursor: pointer; }
 .hero > img { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 28rem; object-fit: cover; border-radius: .5rem; }
 .hero h1 { font-weight: 300; margin: 1.25rem 0 .5rem; text-wrap: balance; }
 .hero .row { justify-content: center; }
-.services h2, .teaser h2, .gallery h2 { text-align: center; font-size: 1.7rem; }
+.services h2, .gallery h2 { text-align: center; font-size: 1.7rem; }
 .items { list-style: none; max-width: 36rem; margin: 0 auto; padding: 0; }
 .item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .9rem 0; border-bottom: 1px solid var(--line); }
 .item h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
@@ -89,7 +89,6 @@ summary { cursor: pointer; }
 .gallery div { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
 .gallery img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .5rem; }
 @media (min-width: 40rem) { .gallery div { grid-template-columns: repeat(4, 1fr); } }
-.teaser { text-align: center; }
 #book .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; max-width: 36rem; margin-inline: auto; }
 /* Text tabs grow to fill their row, so any order she chooses leaves no holes. */
 #book .tabs label { flex: 1 1 40%; padding: .5rem 0; text-align: center; }

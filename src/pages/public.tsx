@@ -106,11 +106,6 @@ publicPages.get('/', async (c) => {
           <a href="/about">לקרוא עוד</a>
         </div>
       </section>
-      <section class="teaser">
-        <h2>קורסים והשתלמויות</h2>
-        <p>הדרכות והשתלמויות בקליניקה הפרטית ובמכללות.</p>
-        <a class="button ghost" href="/courses">לכל הקורסים</a>
-      </section>
     </Layout>,
   )
 })
