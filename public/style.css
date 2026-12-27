@@ -232,3 +232,8 @@ button.chip { background: #fff; color: var(--ink); border-color: var(--line); pa
 .template h3 { margin: 0 0 .25rem; font-size: 1.05rem; font-weight: 600; }
 .template p { margin: .25rem 0; font-size: .95rem; overflow-wrap: anywhere; }
 .template .button { padding: .3rem 1.1rem; margin-top: .4rem; }
+.date-box { display: block; position: relative; }
+.date-box input { min-height: 2.8rem; color: transparent; }
+.date-box input::-webkit-datetime-edit, .date-box input::-webkit-date-and-time-value { opacity: 0; }
+.date-box span { position: absolute; inset-block: 0; inset-inline-start: .7rem; display: flex; align-items: center; direction: ltr; pointer-events: none; color: var(--ink); }
+.date-box span.empty { color: #7a6a5c; }
