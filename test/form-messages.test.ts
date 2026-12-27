@@ -26,3 +26,9 @@ describe('booking form', () => {
     expect(await detailsPage()).toContain('src="/forms.js"')
   })
 })
+
+describe('footer', () => {
+  it('links to her Instagram profile', async () => {
+    expect(await (await get('/')).text()).toContain('href="https://www.instagram.com/avita.lak/"')
+  })
+})
