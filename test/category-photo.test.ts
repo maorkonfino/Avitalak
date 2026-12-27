@@ -110,3 +110,11 @@ describe('the foot of the page', () => {
     expect(await page('/')).toContain('>מדיניות ביטולים, פרטיות ונגישות</a>')
   })
 })
+
+describe('cropping', () => {
+  it('frames each picture in the shape the site shows it in', async () => {
+    const html = await page('/admin/photos', owner)
+    const ratio = (slot: string) => html.split(`action="/admin/photos/${slot}"`)[1]!.match(/data-ratio="([^"]+)"/)![1]
+    expect([ratio('hero'), ratio('gallery-1'), ratio('portrait'), ratio('brows')]).toEqual(['4/3', '1/1', '344/442', '1/1'])
+  })
+})

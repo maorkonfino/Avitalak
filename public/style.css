@@ -112,6 +112,13 @@ summary { cursor: pointer; }
 .total { text-align: center; font-size: 2.5rem; margin: 0; }
 .bar { height: 6px; background: var(--card); border-radius: 3px; }
 .thumb { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .5rem; }
+/* The whole picture as she cropped it, in frames of one size. */
+.photo-card img.thumb { object-fit: contain; }
+.crop { border: 0; border-radius: 12px; padding: 1rem; width: min(22rem, 94vw); }
+.crop::backdrop { background: rgb(0 0 0 / 65%); }
+.crop canvas { display: block; max-width: 100%; margin: 0 auto; touch-action: none; cursor: move; border-radius: .5rem; }
+.crop input[type=range] { width: 100%; }
+.crop .row { justify-content: center; }
 .thumb.empty { display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line); color: #7a6a5c; }
 /* Two lines for every title, so pictures and buttons start at the same height across a row. */
 .photo-card h3 { line-height: 1.3; min-height: 2.6em; }
