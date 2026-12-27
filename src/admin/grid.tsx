@@ -75,7 +75,6 @@ export function Grid({ days, appointments, google, weekly, overrides }: GridData
             <h2 class="cal-head">{c.href ? <a href={c.href}>{head}</a> : <div>{head}</div>}</h2>
             <div class="cal-body" style={`height:${last - first}px`}>
               {c.open.map((i) => <div class="cal-open" style={at(i)} />)}
-              {!c.open.length && <span class="cal-closed">סגור</span>}
               {steps.map((m) => (
                 <a class="cal-slot" style={at({ start: m, end: m + STEP })} href={`/admin/appointments/new?date=${c.date}&time=${encodeURIComponent(toClock(m))}`}>
                   <span class="sr">תור חדש ב-{toClock(m)}</span>

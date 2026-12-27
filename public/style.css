@@ -137,8 +137,7 @@ input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; bor
 .cal-day.today .cal-head strong { background: var(--accent); color: #fff; }
 .cal-hour { height: 60px; font-size: .7rem; opacity: .55; text-align: center; transform: translateY(-.55em); }
 .cal-hour:first-of-type { transform: none; }
-.cal-body { position: relative; background: #d5cfcb; border-inline-start: 1px solid #efe8e2; }
-.cal-closed { position: absolute; top: 45%; right: 0; left: 0; text-align: center; font-size: .75rem; color: #5c514a; pointer-events: none; }
+.cal-body { position: relative; background: repeating-linear-gradient(45deg, #e4dfdb, #e4dfdb 5px, #cfc8c3 5px, #cfc8c3 7px); border-inline-start: 1px solid #efe8e2; }
 .cal-open, .cal-slot, .cal-item, .cal-now { position: absolute; right: 0; left: 0; }
 .cal-open { background: #fff; }
 .cal-slot:nth-of-type(2n + 1) { border-top: 1px solid #e9e1da; }
