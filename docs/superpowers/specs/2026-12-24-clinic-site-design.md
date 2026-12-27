@@ -60,7 +60,7 @@ once) with small interactive parts, D1 for data. The builder picks libraries.
   duration, price and a book button; short about section; contact.
 - **About**, **Courses**, **Policies** (cancellation, privacy, accessibility).
 - Contact: 054-6714655, WhatsApp, avital546@gmail.com, Instagram `avita.lak`,
-  Facebook `avitalak`, studio address as shown on the Wix service pages.
+  Facebook `ak.avital`, studio address as shown on the Wix service pages.
 - Look: keep the design and feel of the live Wix site (logo, cream background,
   warm brown, centred and airy layout, its page structure), with improvements. Reuse `public/logo.avif` and `public/avital-photo.avif`. Do not copy Wix
   stock images.
