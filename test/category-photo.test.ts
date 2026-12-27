@@ -67,6 +67,11 @@ describe('the pictures that came with the site', () => {
   const card = async (slot: string) =>
     (await page('/admin/photos', owner)).split('<section').find((s) => s.includes(`action="/admin/photos/${slot}"`))!
 
+  it('include one for the treatment packages', async () => {
+    expect(await page('/')).toContain('src="/photos/packages.jpg"')
+    expect(await card('packages')).toContain('הסרת התמונה')
+  })
+
   it('can be removed from a category, leaving a text tab, and brought back', async () => {
     expect(await card('brows')).toContain('הסרת התמונה')
     await post('/admin/photos/brows/remove', {}, owner)

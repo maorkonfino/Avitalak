@@ -4,6 +4,7 @@ export const PHOTO_SLOTS = {
   brows: { label: 'גבות', original: '/photos/brows.jpg' },
   lashes: { label: 'ריסים', original: '/photos/lashes.jpg' },
   nails: { label: 'ציפורניים', original: '/photos/nails.jpg' },
+  packages: { label: 'חבילות טיפולים', original: '/photos/packages.jpg' },
   'gallery-1': { label: 'גלריה 1', original: '/photos/gallery-1.jpg' },
   'gallery-2': { label: 'גלריה 2', original: '/photos/gallery-2.jpg' },
   'gallery-3': { label: 'גלריה 3', original: '/photos/gallery-3.jpg' },
