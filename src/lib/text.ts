@@ -3,7 +3,7 @@ export const CONTACT = {
   whatsapp: '972546714655',
   email: 'avital546@gmail.com',
   instagram: 'https://www.instagram.com/avita.lak/',
-  facebook: 'https://www.facebook.com/avitalak',
+  facebook: 'https://www.facebook.com/ak.avital',
   address: 'מגע מרפא, איזמרגד 134, עלי זהב',
 }
 

@@ -32,3 +32,9 @@ describe('footer', () => {
     expect(await (await get('/')).text()).toContain('href="https://www.instagram.com/avita.lak/"')
   })
 })
+
+describe('footer Facebook', () => {
+  it('links to her Facebook page', async () => {
+    expect(await (await get('/')).text()).toContain('href="https://www.facebook.com/ak.avital"')
+  })
+})
