@@ -30,6 +30,12 @@ describe('management calendar', () => {
     expect(html).not.toContain('תצוגת שבוע')
     expect(html).not.toContain('תצוגת יום')
   })
+  it('writes "closed" on a day with no working hours, and only there', async () => {
+    await env.DB.prepare('INSERT INTO overrides (date, closed) VALUES (?, 1)').bind(date).run()
+    expect(await page(`/admin?date=${date}&view=day`)).toContain('סגור')
+    await env.DB.prepare('DELETE FROM overrides').run()
+    expect(await page(`/admin?date=${date}&view=day`)).not.toContain('סגור')
+  })
   it('names the whole week in the title', async () => {
     const day = new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', day: 'numeric', month: 'long' })
     const utc = (d: string) => new Date(`${d}T00:00:00Z`)
