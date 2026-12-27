@@ -4,7 +4,6 @@ export const CONTACT = {
   email: 'avital546@gmail.com',
   instagram: 'https://www.instagram.com/avita.lak/',
   facebook: 'https://www.facebook.com/ak.avital',
-  address: 'מגע מרפא, איזמרגד 134, עלי זהב',
 }
 
 export const CANCEL_POLICY = 'ביטול תור עד 24 שעות ממועד התור. ביטול מאוחר יותר יחויב בתשלום מלא.'

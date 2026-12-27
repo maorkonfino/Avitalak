@@ -65,3 +65,9 @@ describe('treatment addresses', () => {
     expect(await page('/admin/messages', owner)).toContain(`data-insert="${FIRST}"`)
   })
 })
+
+describe('page footer', () => {
+  it('no longer carries the old address', async () => {
+    expect(await page('/')).not.toContain('איזמרגד 134')
+  })
+})

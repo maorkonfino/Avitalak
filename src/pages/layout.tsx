@@ -59,7 +59,6 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
                 <img src="/logo.avif" alt="" width="100" height="44" />
                 <p><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
                 <p><a href={`tel:${CONTACT.phone}`}>{CONTACT.phone}</a></p>
-                <p>{CONTACT.address}</p>
                 <p class="social">
                   <a href={waLink(CONTACT.phone, 'היי אביטל')}>WhatsApp</a>
                   <a href={CONTACT.instagram}>Instagram</a>
