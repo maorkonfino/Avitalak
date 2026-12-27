@@ -32,7 +32,6 @@ main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
 .button.ghost, button.ghost { background: transparent; color: var(--accent); }
 .about .button.ghost { color: var(--ink); border-color: var(--bg); }
 button.danger, .button.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
-.offer { text-align: center; margin: 3rem 0; padding: 1.5rem; border: 1px solid var(--line); }
 .about { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin: 3rem 0; }
 .about > img { flex: 0 1 18rem; margin: 0 auto; z-index: 1; }
 .about-text { flex: 1 1 24rem; background: var(--card); padding: 2rem; }

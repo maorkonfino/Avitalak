@@ -98,3 +98,9 @@ describe('the pictures that came with the site', () => {
     expect(await card('hero')).toContain('חזרה לתמונה הקודמת')
   })
 })
+
+describe('under the category tabs', () => {
+  it('there is nothing but treatments', async () => {
+    expect(await page('/')).not.toContain('class="offer"')
+  })
+})

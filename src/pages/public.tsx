@@ -97,11 +97,6 @@ publicPages.get('/', async (c) => {
         </fieldset>
         <ul class="items">{treatments.map((t) => <Row t={t} />)}</ul>
       </section>
-      <section class="offer">
-        <h2>חבילת מיקרובליידינג</h2>
-        <p>{price(1600)}, בתוקף למשך 3 חודשים</p>
-        <a class="button" href={waLink(CONTACT.phone, 'היי אביטל, אשמח לפרטים על חבילת המיקרובליידינג')}>לפרטים בוואטסאפ</a>
-      </section>
       <section class="gallery">
         <h2>{gallery.every(photo.isOwn) ? 'העבודות שלי' : 'השראה'}</h2>
         <div>
