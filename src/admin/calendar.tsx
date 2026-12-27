@@ -10,7 +10,7 @@ import { gmailConnection } from '../mail/gmail'
 import { notify, onFreed, sendSoon } from '../mail/jobs'
 import { readForm, validDate, validEmail, validName, validPhone } from '../pages/forms'
 import { clock } from '../pages/parts'
-import { Grid, openHours } from './grid'
+import { Grid } from './grid'
 import { AdminLayout, NoteForm, TimeSelect, shortDate, toClock, toMinutes } from './layout'
 
 export const calendar = new Hono<App>()
@@ -48,15 +48,9 @@ calendar.get('/admin', async (c) => {
   const cancelled = appointments.filter((a) => a.status === 'cancelled')
   const gmail = await gmailConnection(c.env.DB)
 
-  // A closed Saturday with nothing on it only makes the other days narrower.
-  const used = (d: string) =>
-    openHours(d, weekly, overrides).length > 0 ||
-    [...appointments.filter((a) => a.status !== 'cancelled'), ...google.results].some((s) => toLocal(s.start_ms).date === d)
-  const days = day ? week : week.filter((d, i) => i < 5 || used(d))
-
   const link = (d: string) => `/admin?date=${d}${day ? '&view=day' : ''}`
   const step = day ? 1 : 7
-  const title = day ? dayName(date) : range.formatRange(utc(days[0]!), utc(days.at(-1)!))
+  const title = day ? dayName(date) : range.formatRange(utc(week[0]!), utc(week.at(-1)!))
   return c.html(
     <AdminLayout title="יומן" user={c.get('user')} bare>
       {!!gmail?.broken && (
@@ -74,7 +68,7 @@ calendar.get('/admin', async (c) => {
       </div>
       {day && <p class="cal-back"><a href={`/admin?date=${date}`}>חזרה לשבוע</a></p>}
       <Grid
-        days={days.map((d) => ({
+        days={week.map((d) => ({
           date: d,
           weekday: weekday.format(utc(d)),
           number: utc(d).getUTCDate(),

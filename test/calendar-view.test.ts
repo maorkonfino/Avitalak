@@ -23,23 +23,18 @@ const book = (time: string) => post('/admin/appointments', { treatment: '3', dat
 const sunday = () => addDays(date, -new Date(`${date}T00:00:00Z`).getUTCDay())
 
 describe('management calendar', () => {
-  it('opens on the week, Sunday first, leaving out an empty closed Saturday', async () => {
+  it('opens on the week, Sunday first, all seven days even when closed', async () => {
     const html = await page(`/admin?date=${date}`)
-    expect(columns(html)).toBe(5)
+    expect(columns(html)).toBe(7)
     expect(html).toContain(`date=${sunday()}&amp;view=day`)
     expect(html).not.toContain('תצוגת שבוע')
     expect(html).not.toContain('תצוגת יום')
   })
-  it('names in the title only the days it shows', async () => {
+  it('names the whole week in the title', async () => {
     const day = new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', day: 'numeric', month: 'long' })
     const utc = (d: string) => new Date(`${d}T00:00:00Z`)
     const html = await page(`/admin?date=${date}`)
-    expect(html).toContain(`<h1>${day.formatRange(utc(sunday()), utc(addDays(sunday(), 4)))}</h1>`)
-  })
-  it('shows a closed day once something is on it', async () => {
-    const friday = addDays(sunday(), 5)
-    await env.DB.prepare('INSERT INTO calendar_busy VALUES (?, ?)').bind(toUtc(friday, 600), toUtc(friday, 660)).run()
-    expect(columns(await page(`/admin?date=${date}`))).toBe(6)
+    expect(html).toContain(`<h1>${day.formatRange(utc(sunday()), utc(addDays(sunday(), 6)))}</h1>`)
   })
   it('shows one day when it is asked for, with the way back', async () => {
     const html = await page(`/admin?date=${date}&view=day`)
