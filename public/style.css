@@ -213,5 +213,9 @@ button.chip { background: #fff; color: var(--ink); border-color: var(--line); pa
 .preview { white-space: pre-wrap; background: #f6eee8; border-radius: 12px; padding: .75rem 1rem; margin: .5rem 0; font-size: .95rem; overflow-wrap: anywhere; }
 .admin form > fieldset > button { display: block; width: 100%; margin-top: .75rem; }
 .card-form button.chip { width: auto; }
-
-.remove summary { color: var(--bad); cursor: pointer; font-size: .9rem; }
+.treatment { position: relative; padding-inline-end: 3.2rem !important; }
+.treatment .bin { position: absolute; top: 50%; inset-inline-end: .5rem; transform: translateY(-50%); display: flex; width: 2.4rem; height: 2.4rem; align-items: center; justify-content: center; padding: 0; margin: 0; background: none; border: 0; color: var(--bad); cursor: pointer; }
+.confirm { width: min(20rem, 90vw); border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; background: #fff; color: var(--ink); text-align: center; }
+.confirm::backdrop { background: rgb(48 29 16 / 45%); }
+.confirm form.row { justify-content: center; margin: 0; }
+.admin .confirm form > button { width: auto; margin: 0; }

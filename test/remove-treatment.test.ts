@@ -19,16 +19,11 @@ beforeAll(async () => {
 })
 
 describe('removing a treatment', () => {
-  it('asks first, saying how many appointments are still coming', async () => {
-    const html = await page('/admin/treatments?id=3', owner)
-    expect(html).toContain('action="/admin/treatments/3/delete"')
-    expect(html).toMatch(/<details[\s\S]*מחיקת הטיפול[\s\S]*תורים עתידיים: 1[\s\S]*כן, למחוק/)
-    expect(await page('/admin/treatments?new=1', owner)).not.toContain('מחיקת הטיפול')
-  })
-
-  it('can be done from the list itself, after confirming', async () => {
-    const row = (await page('/admin/treatments', owner)).split(NAME)[1]!.split('</li>')[0]!
-    expect(row).toMatch(/<details[\s\S]*מחיקה[\s\S]*תורים עתידיים: 1[\s\S]*action="\/admin\/treatments\/3\/delete"[\s\S]*כן, למחוק/)
+  it('has a bin icon on each row that opens a popup asking first', async () => {
+    const row = (await page('/admin/treatments', owner)).split('<li ').find((part) => part.includes(NAME))!.split('</li>')[0]!
+    expect(row).toMatch(/<button[^>]*popovertarget="remove-3"[^>]*aria-label="מחיקת /)
+    expect(row).toMatch(/<svg/)
+    expect(row).toMatch(/id="remove-3"[^>]*popover[\s\S]*למחוק את[\s\S]*תורים עתידיים: 1[\s\S]*action="\/admin\/treatments\/3\/delete"[\s\S]*ביטול/)
   })
 
   it('is only for her', async () => {

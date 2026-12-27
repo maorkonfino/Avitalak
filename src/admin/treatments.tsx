@@ -70,15 +70,24 @@ function Categories({ categories, used }: { categories: Category[]; used: Set<st
   )
 }
 
-/** A tap to open and a second one to delete, so a slip of the finger removes nothing. */
-function Remove({ id, coming, label }: { id: number; coming: number; label: string }) {
+/** The bin opens a popup of the browser's own, so a slip of the finger removes nothing and no script is needed. */
+function Remove({ id, name, coming }: { id: number; name: string; coming: number }) {
   return (
-    <details class="remove">
-      <summary>{label}</summary>
-      <p>הטיפול יוסר מהאתר ולא יהיה אפשר להחזיר אותו. להסתרה זמנית מבטלים את "מוצג באתר".</p>
-      {coming > 0 && <p><strong>תורים עתידיים: {coming}.</strong> הם נשארים ביומן, וביטול נעשה בכל תור בנפרד.</p>}
-      <form method="post" action={`/admin/treatments/${id}/delete`}><button class="ghost">כן, למחוק</button></form>
-    </details>
+    <>
+      <button type="button" class="bin" popovertarget={`remove-${id}`} aria-label={`מחיקת ${name}`}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+        </svg>
+      </button>
+      <div id={`remove-${id}`} popover="auto" class="confirm">
+        <p><strong>למחוק את {name}?</strong></p>
+        {coming > 0 && <p>תורים עתידיים: {coming}. הם נשארים ביומן.</p>}
+        <form method="post" action={`/admin/treatments/${id}/delete`} class="row">
+          <button>מחיקה</button>
+          <button type="button" class="ghost" popovertarget={`remove-${id}`} popovertargetaction="hide">ביטול</button>
+        </form>
+      </div>
+    </>
   )
 }
 
@@ -98,7 +107,6 @@ async function page(c: Context<App>, opts: View = {}) {
       ) : opts.edit || opts.adding ? (
         <>
           <Editor t={opts.edit} categories={categories} />
-          {opts.edit && <Remove id={opts.edit.id} coming={coming.get(opts.edit.id) ?? 0} label="מחיקת הטיפול" />}
         </>
       ) : (
         <>
@@ -111,10 +119,10 @@ async function page(c: Context<App>, opts: View = {}) {
               <h2>{label}</h2>
               <ul class="list">
                 {all.filter((t) => t.category === key).map((t) => (
-                  <li class={t.active ? '' : 'muted'}>
+                  <li class={t.active ? 'treatment' : 'treatment muted'}>
                     <a href={`/admin/treatments?id=${t.id}`}>{t.name}</a> · {duration(t.duration_min)} · {price(t.price_ils)}
                     {!t.active && ' · מוסתר'}
-                    <Remove id={t.id} coming={coming.get(t.id) ?? 0} label="מחיקה" />
+                    <Remove id={t.id} name={t.name} coming={coming.get(t.id) ?? 0} />
                   </li>
                 ))}
               </ul>
