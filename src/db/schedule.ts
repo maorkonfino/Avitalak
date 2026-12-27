@@ -8,7 +8,7 @@ export async function getSettings(db: D1Database): Promise<Settings> {
   return {
     slotStep: map.get('slotStep') ?? 15,
     horizonDays: map.get('horizonDays') ?? 60,
-    noticeHours: map.get('noticeHours') ?? 12,
+    noticeHours: map.get('noticeHours') ?? 24,
     gapMin: map.get('gapMin') ?? 0,
   }
 }

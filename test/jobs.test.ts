@@ -4,7 +4,8 @@ import { book, move, setStatus } from '../src/db/appointments'
 import { createClient, upsertClientByEmail } from '../src/db/clients'
 import { getTreatment } from '../src/db/treatments'
 import { toUtc } from '../src/lib/time'
-import { cleanUp, queueReminders } from '../src/mail/jobs'
+import { cleanUp, notify, queueReminders } from '../src/mail/jobs'
+import { getSettings } from '../src/db/schedule'
 import { mails, wipe } from './helpers'
 
 const today = (h: number, m = 0) => toUtc('2027-01-10', h * 60 + m)
@@ -53,5 +54,24 @@ describe('clean-up', () => {
     await cleanUp(env, now)
     expect((await env.DB.prepare('SELECT email FROM codes').all()).results).toEqual([{ email: 'new@x.com' }])
     expect((await env.DB.prepare('SELECT count(*) AS n FROM sessions').first<{ n: number }>())!.n).toBe(0)
+  })
+})
+
+describe('one email per event', () => {
+  it('sends no reminder on the day the appointment was booked or moved', async () => {
+    const id = await add(tomorrow(15))
+    await env.DB.prepare('UPDATE appointments SET updated_at = ? WHERE id = ?').bind(today(9), id).run()
+    await queueReminders(env, today(14))
+    expect(await mails()).toHaveLength(0)
+  })
+
+  it('does not send the manager notice to the person who booked', async () => {
+    const owner = (await upsertClientByEmail(env.DB, { email: 'owner@example.com', name: 'O', phone: '0502222222' })).id
+    await notify(env, 'booked', await add(tomorrow(9), owner), true)
+    expect((await mails(`to_email = 'owner@example.com'`)).length).toBe(1)
+  })
+
+  it('takes bookings a day ahead unless she changes it', async () => {
+    expect((await getSettings(env.DB)).noticeHours).toBe(24)
   })
 })

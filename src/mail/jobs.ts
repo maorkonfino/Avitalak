@@ -28,7 +28,10 @@ export async function notify(env: Env, kind: keyof typeof EVENTS, apptId: number
   if (a.client_email) mails.push({ to: a.client_email, priority: 1, ...(await render(env.DB, kind, vars)) })
   if (byClient) {
     const notice = await render(env.DB, 'admin_notice', { ...vars, link: `${env.SITE_URL}/admin?date=${toLocal(a.start_ms).date}` })
-    for (const to of adminEmails(env)) mails.push({ to, priority: 1, ...notice })
+    // A manager who books for herself already has the confirmation.
+    for (const to of adminEmails(env)) {
+      if (to.toLowerCase() !== a.client_email?.toLowerCase()) mails.push({ to, priority: 1, ...notice })
+    }
   }
   await enqueue(env.DB, mails)
 }
@@ -96,7 +99,11 @@ export async function queueReminders(env: Env, now: number): Promise<void> {
   const tomorrow = addDays(local.date, 1)
   const from = toUtc(tomorrow, 0)
   const to = toUtc(addDays(tomorrow, 1), 0)
-  const due = (await between(env.DB, from, to)).filter((a) => a.status === 'booked' && a.client_email && a.start_ms >= from)
+  // Booked or moved today: that email just arrived, a reminder on top of it says nothing new.
+  const midnight = toUtc(local.date, 0)
+  const due = (await between(env.DB, from, to)).filter(
+    (a) => a.status === 'booked' && a.client_email && a.start_ms >= from && a.updated_at < midnight,
+  )
   if (!due.length) return
   const template = await getTemplate(env.DB, 'reminder')
   await enqueue(

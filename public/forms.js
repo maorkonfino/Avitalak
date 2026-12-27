@@ -1,24 +1,35 @@
-// The browser words "you must fill this" in its own language; the site is in Hebrew.
+// The browser's own "you must fill this" is in its language and breaks into several lines.
 ;(() => {
   const text = (el) => {
     if (el.validity.valueMissing) {
-      if (el.type === 'checkbox') return 'צריך לסמן את התיבה כדי להמשיך.'
-      if (el.type === 'radio') return 'צריך לבחור אחת מהאפשרויות.'
-      if (el.tagName === 'SELECT') return 'צריך לבחור מהרשימה.'
-      return 'צריך למלא את השדה הזה.'
+      if (el.type === 'checkbox') return 'יש לסמן את התיבה'
+      if (el.type === 'radio' || el.tagName === 'SELECT') return 'יש לבחור אפשרות'
+      return 'יש למלא שדה זה'
     }
-    return el.type === 'email' ? 'כתובת הדוא"ל לא תקינה.' : 'הערך בשדה לא תקין.'
+    return el.type === 'email' ? 'דוא"ל לא תקין' : 'ערך לא תקין'
   }
-  const reset = (form) => {
-    for (const el of form ? form.elements : []) el.setCustomValidity?.('')
-  }
+  const clear = (scope) => scope?.querySelectorAll('.field-error').forEach((e) => e.remove())
+  let shown = false
 
   // "invalid" does not bubble, so it is caught on the way down.
   document.addEventListener('invalid', (e) => {
-    e.target.setCustomValidity('')
-    if (!e.target.validity.valid) e.target.setCustomValidity(text(e.target))
+    e.preventDefault()
+    const el = e.target
+    const place = el.closest('.slots') || el.closest('label') || el
+    if (place.nextElementSibling?.classList.contains('field-error')) return
+    const message = document.createElement('p')
+    message.className = 'field-error'
+    message.setAttribute('role', 'alert')
+    message.textContent = text(el)
+    place.after(message)
+    // Without the browser's popup, nothing else brings the first problem into view.
+    if (!shown) {
+      shown = true
+      el.focus()
+      message.scrollIntoView({ block: 'nearest' })
+      setTimeout(() => (shown = false))
+    }
   }, true)
-  // A custom message keeps a field invalid, so it is dropped on any change and before each new check.
-  for (const type of ['input', 'change']) document.addEventListener(type, (e) => reset(e.target.form), true)
-  document.addEventListener('click', (e) => reset(e.target.closest?.('button, input[type=submit]')?.form), true)
+  for (const type of ['input', 'change']) document.addEventListener(type, (e) => clear(e.target.form), true)
+  document.addEventListener('click', (e) => clear(e.target.closest?.('button, input[type=submit]')?.form), true)
 })()
