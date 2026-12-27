@@ -27,7 +27,8 @@ export async function upsertClientByEmail(
   const row = await db
     .prepare(
       `INSERT INTO clients (email, name, phone, marketing_opt_in, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
-       ON CONFLICT (email) DO UPDATE SET name = ?2, phone = ?3, marketing_opt_in = CASE WHEN ?6 = 1 THEN ?4 ELSE max(marketing_opt_in, ?4) END
+       ON CONFLICT (email) DO UPDATE SET name = ?2, phone = ?3, marketing_opt_in = CASE WHEN ?6 = 1 THEN ?4 ELSE max(marketing_opt_in, ?4) END,
+         unsubscribed = CASE WHEN ?4 = 1 THEN 0 ELSE unsubscribed END
        RETURNING *`,
     )
     .bind(normalizeEmail(c.email), c.name.trim(), c.phone.trim(), c.optIn ? 1 : 0, Date.now(), replaceConsent ? 1 : 0)

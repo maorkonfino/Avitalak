@@ -30,10 +30,11 @@ const send = (fields: [string, string][]) =>
 const page = async (query = '') => (await get(`/admin/messages${query}`, owner)).text()
 
 describe('writing a message', () => {
-  it('lists the clients to tick, marking who agreed to offers', async () => {
+  it('offers all clients or ticked ones', async () => {
     const html = await page()
     for (const id of Object.values(ids)) expect(html).toContain(`name="client" value="${id}"`)
-    expect(html.match(/class="tag"/g)).toHaveLength(2)
+    expect(html).toContain('כל הלקוחות (3)')
+    expect(html).not.toContain('אישרה מבצעים')
     expect(html).not.toContain('{{')
   })
   it('arrives with the client already ticked from her card', async () => {
@@ -51,6 +52,15 @@ describe('writing a message', () => {
   it('writes to a single client with no unsubscribe line, and no greeting when unticked', async () => {
     await send([['to', 'picked'], ['client', String(ids['בר'])], ['subject', 's'], ['body', 'b {שם}']])
     expect((await mails()).map((m) => [m.priority, m.body])).toEqual([[1, 'b בר']])
+  })
+  it('leaves whoever unsubscribed out of a group, though a personal note still reaches them', async () => {
+    const token = (await env.DB.prepare('SELECT unsub_token FROM clients WHERE id = ?').bind(ids['בר']).first<string>('unsub_token'))!
+    await post(`/unsubscribe/${token}`, {})
+    await send([['to', 'picked'], ['client', String(ids['אנה'])], ['client', String(ids['בר'])], ['subject', 's'], ['body', 'b']])
+    expect((await mails()).map((m) => m.to_email)).toEqual(['a@x.com'])
+    await env.DB.exec('DELETE FROM outbox')
+    await send([['to', 'picked'], ['client', String(ids['בר'])], ['subject', 's'], ['body', 'b']])
+    expect((await mails()).map((m) => m.to_email)).toEqual(['b@x.com'])
   })
   it('asks for someone to be ticked', async () => {
     expect((await send([['to', 'picked'], ['subject', 's'], ['body', 'b']])).status).toBe(400)

@@ -18,7 +18,7 @@ unsubscribe.get('/unsubscribe/:token', (c) =>
 )
 
 unsubscribe.post('/unsubscribe/:token', async (c) => {
-  await c.env.DB.prepare('UPDATE clients SET marketing_opt_in = 0 WHERE unsub_token = ?').bind(c.req.param('token')).run()
+  await c.env.DB.prepare('UPDATE clients SET marketing_opt_in = 0, unsubscribed = 1 WHERE unsub_token = ?').bind(c.req.param('token')).run()
   return c.html(
     <Layout title="הוסרת" user={c.get('user')}>
       <p class="notice center" role="status">הוסרת מרשימת התפוצה.</p>

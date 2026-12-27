@@ -18,7 +18,7 @@ const STARTERS = [
   { label: 'חופשה', subject: 'עדכון על חופשה', body: 'רציתי לעדכן שאהיה בחופשה בתאריכים:\n\n\nנתראה,\nאביטל' },
 ]
 
-type Recipient = { id: number; name: string; marketing_opt_in: number }
+type Recipient = { id: number; name: string; unsubscribed: number }
 type Draft = { to: string; picked: number[]; greet: boolean; subject: string; body: string }
 
 /** Buttons that put a word where the cursor is, so nothing has to be typed by hand. */
@@ -30,21 +30,21 @@ const Insert = ({ words }: { words: string[] }) => (
 
 async function page(c: Context<App>, draft: Draft, error?: string, status: 200 | 400 = 200) {
   const { results: clients } = await c.env.DB.prepare(
-    `SELECT id, name, marketing_opt_in FROM clients WHERE email IS NOT NULL ORDER BY name LIMIT 500`,
+    `SELECT id, name, unsubscribed FROM clients WHERE email IS NOT NULL ORDER BY name LIMIT 500`,
   ).all<Recipient>()
   const stats = (await c.env.DB.prepare(
     `SELECT
+       (SELECT count(*) FROM clients WHERE email IS NOT NULL AND unsubscribed = 0) AS everyone,
        (SELECT count(*) FROM clients WHERE email IS NULL) AS unreachable,
        (SELECT count(*) FROM outbox WHERE status = 'queued') AS queued,
        (SELECT count(*) FROM outbox WHERE status = 'sent' AND sent_ms >= ?1) AS today`,
   )
     .bind(Date.now() - (Date.now() % 86_400_000))
-    .first<{ unreachable: number; queued: number; today: number }>())!
+    .first<{ everyone: number; unreachable: number; queued: number; today: number }>())!
   const failed = (await c.env.DB.prepare(`SELECT to_email, subject, error FROM outbox WHERE status = 'failed' ORDER BY id DESC LIMIT 20`)
     .all<{ to_email: string; subject: string; error: string }>()).results
   const keys = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[]
   const texts = await Promise.all(keys.map((k) => getTemplate(c.env.DB, k)))
-  const subscribers = clients.filter((x) => x.marketing_opt_in).length
   const picked = new Set(draft.picked)
 
   return c.html(
@@ -52,7 +52,7 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
       <form method="post" action="/admin/messages" class="compose">
         <fieldset class="card-form">
           <legend>למי לשלוח?</legend>
-          <label class="choice"><input type="radio" name="to" value="all" checked={draft.to === 'all'} />כל מי שאישרה מבצעים ({subscribers})</label>
+          <label class="choice"><input type="radio" name="to" value="all" checked={draft.to === 'all'} />כל הלקוחות ({stats.everyone})</label>
           <label class="choice"><input type="radio" name="to" value="picked" checked={draft.to === 'picked'} />לקוחות שאבחר</label>
           <div class="picker">
             <input type="search" id="find" placeholder="חיפוש לפי שם" aria-label="חיפוש לקוחה" />
@@ -62,13 +62,13 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
                   <label class="choice">
                     <input type="checkbox" name="client" value={String(x.id)} checked={picked.has(x.id)} />
                     <span>{x.name}</span>
-                    {!!x.marketing_opt_in && <small class="tag">אישרה מבצעים</small>}
+                    {!!x.unsubscribed && <small class="tag">ביקשה הסרה</small>}
                   </label>
                 </li>
               ))}
             </ul>
             <p class="muted" id="count" />
-            <p class="muted">פרסומות ומבצעים מותר לשלוח רק למי שאישרה.{stats.unreachable > 0 && ` ${stats.unreachable} לקוחות בלי דוא"ל לא מופיעות כאן.`}</p>
+            <p class="muted">מי שביקשה הסרה לא תקבל הודעות לקבוצה.{stats.unreachable > 0 && ` ${stats.unreachable} לקוחות בלי דוא"ל לא מופיעות כאן.`}</p>
           </div>
         </fieldset>
 
@@ -145,7 +145,8 @@ messageAdmin.post('/admin/messages', async (c) => {
   const bulk = draft.to === 'all' || draft.picked.length > 1
   const subject = fromWords(draft.subject)
   const body = fromWords((draft.greet ? 'היי {שם},\n\n' : '') + draft.body)
-  const who = draft.to === 'all' ? 'marketing_opt_in = 1' : 'id IN (SELECT value FROM json_each(?6))'
+  // Whoever asked to be removed gets no group message; a note meant for her alone still arrives.
+  const who = [draft.to === 'all' ? '1' : 'id IN (SELECT value FROM json_each(?6))', ...(bulk ? ['unsubscribed = 0'] : [])].join(' AND ')
   // One statement however many clients; each gets their own name and unsubscribe link.
   const statement = c.env.DB.prepare(
     `INSERT INTO outbox (priority, to_email, subject, body, created_ms)
@@ -156,7 +157,7 @@ messageAdmin.post('/admin/messages', async (c) => {
   const values = [subject, body, c.env.SITE_URL, Date.now(), bulk ? 2 : 1]
   const { meta } = await statement.bind(...values, ...(draft.to === 'all' ? [] : [JSON.stringify(draft.picked)])).run()
   sendSoon(c)
-  return c.redirect(back(meta.changes ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אף אחת מהן לא אישרה מבצעים או שאין לה דוא״ל.'))
+  return c.redirect(back(meta.changes ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אין דוא״ל, או שביקשו הסרה.'))
 })
 
 messageAdmin.post('/admin/messages/template', async (c) => {
