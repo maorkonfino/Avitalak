@@ -9,11 +9,12 @@ import { AdminLayout, shortDate, TimeSelect, toClock, toMinutes } from './layout
 export const hoursAdmin = new Hono<App>()
 
 const WEEKDAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
-const MAX_RANGE = 90
+/** Not a rule of the business: it only stops a mistyped year from writing tens of thousands of days. */
+const MAX_RANGE = 3 * 366
 
 async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}) {
   const today = toLocal(Date.now()).date
-  const { weekly, overrides } = await getHours(c.env.DB, today, addDays(today, 400))
+  const { weekly, overrides } = await getHours(c.env.DB, today, '9999-12-31')
   const from = c.req.query('from') ?? ''
   const to = c.req.query('to') ?? ''
   const caught = validDate(from) && validDate(to)
@@ -113,7 +114,7 @@ hoursAdmin.post('/admin/hours/override', async (c) => {
   const start = toMinutes(f('start'))
   const end = toMinutes(f('end'))
   if (!validDate(date) || !validDate(to) || to < date || to > addDays(date, MAX_RANGE)) {
-    return page(c, { error: `בדקי את התאריכים (עד ${MAX_RANGE} ימים).`, status: 400 })
+    return page(c, { error: 'בדקי את התאריכים (עד 3 שנים בכל פעם).', status: 400 })
   }
   if (!closed && (start === null || end === null || end <= start)) return page(c, { error: 'לשעות מיוחדות צריך שעת התחלה ושעת סיום.', status: 400 })
   const dates: string[] = []
