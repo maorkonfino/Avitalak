@@ -162,6 +162,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 400 = 200) 
           {client.phone && <p><bdi>{client.phone}</bdi></p>}
           {client.email && <p class="email"><bdi>{client.email}</bdi></p>}
           {client.notes && <p class="pre">{client.notes}</p>}
+          {client.consent_ms && <p class="muted">ענתה על קבלת מבצעים ב-{day(client.consent_ms)}: {client.marketing_opt_in || client.sms_opt_in ? 'אישרה' : 'לא אישרה'}</p>}
         </div>
         <div class="split">
           {client.phone && <a class="button" href={waLink(client.phone, `היי ${client.name}, `)}>וואטסאפ</a>}

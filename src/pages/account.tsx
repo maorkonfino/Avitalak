@@ -16,6 +16,7 @@ import { clientIp, localPath, readForm, validEmail } from './forms'
 import { Layout } from './layout'
 import { shortDate } from '../admin/layout'
 import { CodeForm, SlotPicker } from './parts'
+import { smsConfigured } from '../mail/sms'
 import { fullName, isComplete, profileError, profileOf, ProfileFields, readProfile, type Profile } from './profile'
 
 export const account = new Hono<App>()
@@ -140,6 +141,16 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
         <h1>{client ? `שלום ${client.name}` : 'האזור שלי'}</h1>
         {done && <p class="notice" role="status">{done}</p>}
         {opts.error && <p class="error" role="alert">{opts.error}</p>}
+        {client && !client.consent_ms && !client.marketing_opt_in && !client.sms_opt_in && !client.unsubscribed && (
+          <form method="post" action="/account/updates" class="policy">
+            <p><strong>רוצה לקבל עדכונים ומבצעים מאביטל {smsConfigured(c.env) ? 'במייל וב-SMS' : 'במייל'}?</strong></p>
+            <p class="muted">אפשר להסיר את עצמך בכל עת, בקישור שמצורף להודעה.</p>
+            <div class="split">
+              <button name="answer" value="yes">כן, אשמח</button>
+              <button class="ghost" name="answer" value="no">לא, תודה</button>
+            </div>
+          </form>
+        )}
         <h2>התורים הקרובים</h2>
         {upcoming.length === 0 && <p>אין תורים קרובים. <a href="/#book">לקביעת תור</a></p>}
         <ul class="list">
@@ -204,6 +215,18 @@ async function ownAppointment(c: Context<App>): Promise<Appointment | null> {
 }
 
 account.get('/account', requireUser, (c) => accountPage(c))
+
+account.post('/account/updates', requireUser, async (c) => {
+  // Only what she writes herself looks at this; messages about an appointment always go.
+  const yes = (await readForm(c))('answer') === 'yes'
+  await c.env.DB.prepare(
+    `UPDATE clients SET marketing_opt_in = ?1, sms_opt_in = ?2, unsubscribed = 1 - ?1, consent_ms = ?3
+     WHERE email = ?4`,
+  )
+    .bind(yes ? 1 : 0, yes && smsConfigured(c.env) ? 1 : 0, Date.now(), c.get('user')!.email)
+    .run()
+  return c.redirect('/account')
+})
 
 account.get('/account/:id/move', requireUser, async (c) => {
   const a = await ownAppointment(c)

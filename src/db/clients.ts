@@ -6,6 +6,8 @@ export type Client = {
   notes: string
   marketing_opt_in: number
   sms_opt_in: number
+  consent_ms: number | null
+  unsubscribed: number
   created_at: number
 }
 
@@ -27,8 +29,11 @@ export async function upsertClientByEmail(
 ): Promise<Client> {
   const row = await db
     .prepare(
-      `INSERT INTO clients (email, name, phone, marketing_opt_in, created_at, sms_opt_in) VALUES (?1, ?2, ?3, ?4, ?5, ?7)
-       ON CONFLICT (email) DO UPDATE SET name = ?2, phone = ?3, marketing_opt_in = CASE WHEN ?6 = 1 THEN ?4 ELSE max(marketing_opt_in, ?4) END,
+      `INSERT INTO clients (email, name, phone, marketing_opt_in, created_at, sms_opt_in, consent_ms)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?7, CASE WHEN ?4 = 1 OR ?7 = 1 THEN ?5 END)
+       ON CONFLICT (email) DO UPDATE SET
+         consent_ms = CASE WHEN (?4 = 1 AND marketing_opt_in = 0) OR (?7 = 1 AND sms_opt_in = 0) THEN ?5 ELSE consent_ms END,
+         name = ?2, phone = ?3, marketing_opt_in = CASE WHEN ?6 = 1 THEN ?4 ELSE max(marketing_opt_in, ?4) END,
          sms_opt_in = CASE WHEN ?8 = 0 THEN sms_opt_in WHEN ?6 = 1 THEN ?7 ELSE max(sms_opt_in, ?7) END,
          unsubscribed = CASE WHEN ?4 = 1 OR ?7 = 1 THEN 0 ELSE unsubscribed END
        RETURNING *`,
