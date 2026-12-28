@@ -4,8 +4,8 @@ import { between, getAppointment } from '../db/appointments'
 import { openSlotsFor } from '../db/open'
 import type { Treatment } from '../db/treatments'
 import type { App, Env } from '../env'
-import { price } from '../lib/text'
-import { addDays, formatHe, toLocal, toUtc } from '../lib/time'
+import { CONTACT, price } from '../lib/text'
+import { addDays, formatHe, toClock, toLocal, toUtc } from '../lib/time'
 import { inPart, type Part } from '../lib/waitlist'
 import { confirmToken } from './confirm'
 import { approvalLine } from './html'
@@ -145,6 +145,34 @@ export async function queueReminders(env: Env, now: number): Promise<void> {
     messages.flatMap(({ appointment, ...m }) => (appointment.client_email ? [{ ...m, to: appointment.client_email }] : [])),
   )
   await queueSms(env, messages.map((m) => ({ phone: m.appointment.client_phone, body: m.body, dedupeKey: m.dedupeKey })))
+}
+
+const UNAPPROVED_FROM = 22 * 60
+
+/** In the evening, tells her which of tomorrow's arrivals nobody approved, so she can call. */
+export async function queueUnapproved(env: Env, now: number): Promise<void> {
+  const local = toLocal(now)
+  if (local.minutes < UNAPPROVED_FROM) return
+  const tomorrow = addDays(local.date, 1)
+  const from = toUtc(tomorrow, 0)
+  const due = (await between(env.DB, from, toUtc(addDays(tomorrow, 1), 0)))
+    .filter((a) => a.status === 'booked' && a.start_ms >= from && a.confirmed_start !== a.start_ms)
+  if (!due.length) return
+  // The same test as the reminder's: it carries the approval link, so without it there was nothing to press.
+  const asked = (a: (typeof due)[number]) =>
+    a.updated_at < toUtc(local.date, 0) && !!(a.client_email || (smsConfigured(env) && localMobile(a.client_phone)))
+  const lines = due.map((a) =>
+    [toClock(toLocal(a.start_ms).minutes), a.client_name, a.treatment_name, a.client_phone, a.address].filter(Boolean).join(' · ') +
+    (asked(a) ? '' : ' (לא נשלחה בקשת אישור)'),
+  )
+  const [, month, day] = tomorrow.split('-').map(Number)
+  await enqueue(env.DB, [{
+    to: CONTACT.email,
+    priority: 1,
+    dedupeKey: `unapproved:${tomorrow}`,
+    subject: `תורים מחר (${day}.${month}) בלי אישור הגעה: ${due.length}`,
+    body: `${lines.join('\n\n')}\n\nליומן: ${env.SITE_URL}/admin`,
+  }])
 }
 
 export async function cleanUp(env: Env, now: number): Promise<void> {

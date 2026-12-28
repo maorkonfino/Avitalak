@@ -4,7 +4,7 @@ import { book, move, setStatus } from '../src/db/appointments'
 import { createClient, upsertClientByEmail } from '../src/db/clients'
 import { getTreatment } from '../src/db/treatments'
 import { toUtc } from '../src/lib/time'
-import { cleanUp, notify, queueReminders } from '../src/mail/jobs'
+import { cleanUp, notify, queueReminders, queueUnapproved } from '../src/mail/jobs'
 import { getSettings } from '../src/db/schedule'
 import { mails, wipe } from './helpers'
 
@@ -41,6 +41,41 @@ describe('reminders', () => {
     await move(env.DB, id, tomorrow(14), 0)
     await queueReminders(env, today(10, 5))
     expect(await mails()).toHaveLength(2)
+  })
+})
+
+describe('the evening list of arrivals not approved', () => {
+  const list = async () =>
+    (await env.DB.prepare("SELECT to_email, subject, body FROM outbox WHERE dedupe_key LIKE 'unapproved:%'").all<{ to_email: string; subject: string; body: string }>()).results
+
+  it('goes to her from 22:00, once, naming who has not approved tomorrow', async () => {
+    await add(tomorrow(9))
+    const approved = await add(tomorrow(11), (await createClient(env.DB, { name: 'אישרה', phone: '0502222222' })).id)
+    await env.DB.prepare('UPDATE appointments SET confirmed_start = start_ms WHERE id = ?').bind(approved).run()
+    await env.DB.prepare('UPDATE appointments SET updated_at = 0').run()
+    await queueUnapproved(env, today(21, 55))
+    expect(await list()).toEqual([])
+    await queueUnapproved(env, today(22))
+    await queueUnapproved(env, today(22, 5))
+    const [mail, ...more] = await list()
+    expect(more).toEqual([])
+    expect(mail!.to_email).toBe('avital546@gmail.com')
+    expect(mail!.subject).toContain('11.1')
+    expect(mail!.body).toContain('09:00 · A · ')
+    expect(mail!.body).toContain('0501111111')
+    expect(mail!.body).not.toContain('אישרה')
+    expect(mail!.body).not.toContain('לא נשלחה בקשת אישור')
+  })
+
+  it('says who was never asked, and stays quiet when everyone approved', async () => {
+    await queueUnapproved(env, today(22))
+    await setStatus(env.DB, await add(tomorrow(9)), 'cancelled')
+    await queueUnapproved(env, today(22))
+    expect(await list()).toEqual([])
+    await add(tomorrow(11))
+    await env.DB.prepare('UPDATE appointments SET updated_at = ?').bind(today(15)).run()
+    await queueUnapproved(env, today(22))
+    expect((await list())[0]!.body).toContain('לא נשלחה בקשת אישור')
   })
 })
 
