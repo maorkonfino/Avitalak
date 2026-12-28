@@ -169,7 +169,16 @@ input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; bor
 /* Dragging: a finger on an appointment moves it, so it must not scroll the page or select text. */
 .cal-appt[data-move] { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-user-drag: none; }
 .cal-appt.moving { opacity: .35; }
-.cal-appt.ghost { z-index: 2; box-shadow: 0 6px 18px rgb(0 0 0 / 30%); pointer-events: none; cursor: grabbing; }
+.cal-appt.ghost { z-index: 2; box-shadow: 0 8px 22px rgb(0 0 0 / 35%); pointer-events: none; cursor: grabbing; }
+.cal-appt.ghost.clash { background: #f7d4d0; border-color: var(--bad); }
+.cal { position: relative; }
+.cal-marker, .cal-line, .cal-tip { pointer-events: none; z-index: 3; }
+.cal-marker { position: absolute; right: 0; width: 2.6rem; transform: translateY(-50%); background: var(--accent); color: #fff; border-radius: 6px; font-size: .75rem; font-weight: 700; text-align: center; }
+.cal-line { position: absolute; right: 2.6rem; left: 0; border-top: 2px dashed var(--accent); }
+.cal-tip { position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--ink); color: #fff; border-radius: 999px; padding: .6rem 1.2rem; font-weight: 700; font-size: 1.05rem; box-shadow: 0 4px 14px rgb(0 0 0 / 30%); }
+.cal-marker.clash, .cal-tip.clash { background: var(--bad); }
+.cal-day.target .cal-head { background: #f6dfce; }
+@media (max-width: 40rem) { .cal-marker { width: 2.2rem; } .cal-line { right: 2.2rem; } }
 @media (max-width: 40rem) { .admin main { padding: .5rem; } .cal { grid-template-columns: 2.2rem; } .cal-week .cal-item { font-size: .65rem; padding: 1px 2px; } .cal-week .cal-appt span { display: none; } }
 
 /* One height and look for every field and dropdown. */
