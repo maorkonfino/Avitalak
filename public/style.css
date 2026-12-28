@@ -181,6 +181,7 @@ input[type=file]::file-selector-button { font: inherit; color: var(--accent); ba
 .search input { flex: 1; }
 .search button { flex: 0 0 auto; }
 .email { overflow-wrap: anywhere; }
+.sent { max-height: 26rem; overflow-y: auto; }
 .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: .25rem; border: 0; padding: 0; margin: .75rem 0; }
 .weekdays legend { padding: 0; margin-bottom: .35rem; }
 .weekdays label { display: flex; flex-direction: column; align-items: center; gap: .25rem; margin: 0; padding: .4rem 0; background: #fff; border: 1px solid var(--line); border-radius: 8px; }

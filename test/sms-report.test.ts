@@ -28,7 +28,7 @@ beforeEach(async () => {
   owner = await signIn('owner@example.com')
 })
 
-const report = async () => (await get('/admin/messages/sms', owner)).text()
+const report = async () => (await get('/admin/messages', owner)).text()
 
 describe('the SMS page', () => {
   it('shows the credit left, and each message with who got it and whether it arrived', async () => {
@@ -52,10 +52,13 @@ describe('the SMS page', () => {
     expect(html).toContain('ממתינה')
   })
 
-  it('is linked from the messages page only when SMS is set up', async () => {
-    expect(await (await get('/admin/messages', owner)).text()).toContain('href="/admin/messages/sms"')
+  it('is part of the messages page only when SMS is set up, without the email counter', async () => {
+    const page = await report()
+    expect(page).toContain('הודעות SMS')
+    expect(page).not.toContain('נשלחו היום')
     Object.assign(env, { TEXTME_TOKEN: '' })
-    expect(await (await get('/admin/messages', owner)).text()).not.toContain('href="/admin/messages/sms"')
-    expect((await get('/admin/messages/sms', owner)).status).toBe(404)
+    asked.length = 0
+    expect(await report()).not.toContain('הודעות SMS')
+    expect(asked).toEqual([])
   })
 })

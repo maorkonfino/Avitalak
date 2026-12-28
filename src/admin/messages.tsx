@@ -32,6 +32,31 @@ const Insert = ({ words }: { words: string[] }) => (
   </div>
 )
 
+type SmsRow = { phone: string; body: string; status: string; error: string | null; shipment_id: string | null; at: number; name: string | null }
+
+const WAITING: Record<string, string> = { queued: 'ממתינה לשליחה', sending: 'בשליחה', failed: 'לא נשלחה' }
+/** TextMe's delivery codes: 0 and 102 arrived; -1 and 2 left with no confirmation yet. */
+function arrival(row: SmsRow, report?: Delivery) {
+  if (row.status !== 'sent') return WAITING[row.status]
+  if (!report || ['-1', '2'].includes(String(report.status))) return 'נשלחה'
+  return ['0', '102'].includes(String(report.status)) ? 'הגיע ליעד' : (report.message_he ?? 'לא הגיעה')
+}
+
+/** What the site sent by SMS, with TextMe's credit and delivery reports. */
+async function smsSent(env: Env) {
+  const [report, { results: rows }] = await Promise.all([
+    smsReport(env, Date.now()),
+    env.DB.prepare(
+      // Numbers are typed with spaces and dashes; what was sent has neither.
+      `WITH c AS MATERIALIZED (SELECT replace(replace(replace(replace(phone, '-', ''), ' ', ''), '+972', '0'), '.', '') AS phone, name FROM clients)
+       SELECT s.phone, s.body, s.status, s.error, s.shipment_id, coalesce(s.sent_ms, s.created_ms) AS at,
+         (SELECT name FROM c WHERE c.phone = s.phone LIMIT 1) AS name
+       FROM sms s ORDER BY s.id DESC LIMIT 100`,
+    ).all<SmsRow>(),
+  ])
+  return { report, rows }
+}
+
 async function page(c: Context<App>, draft: Draft, error?: string, status: 200 | 400 = 200) {
   const sms = smsConfigured(c.env)
   const { results: clients } = await c.env.DB.prepare(
@@ -40,17 +65,14 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
   ).bind(sms ? 1 : 0).all<Recipient>()
   const stats = (await c.env.DB.prepare(
     `SELECT
-       (SELECT count(*) FROM clients WHERE unsubscribed = 0 AND ((email IS NOT NULL AND marketing_opt_in = 1) OR (?2 AND sms_opt_in = 1))) AS everyone,
-       (SELECT count(*) FROM clients WHERE email IS NULL AND NOT ?2) AS unreachable,
-       (SELECT count(*) FROM outbox WHERE status = 'queued') AS queued,
-       (SELECT count(*) FROM outbox WHERE status = 'sent' AND sent_ms >= ?1) AS today`,
+       (SELECT count(*) FROM clients WHERE unsubscribed = 0 AND ((email IS NOT NULL AND marketing_opt_in = 1) OR (?1 AND sms_opt_in = 1))) AS everyone,
+       (SELECT count(*) FROM clients WHERE email IS NULL AND NOT ?1) AS unreachable`,
   )
-    .bind(Date.now() - (Date.now() % 86_400_000), sms ? 1 : 0)
-    .first<{ everyone: number; unreachable: number; queued: number; today: number }>())!
+    .bind(sms ? 1 : 0)
+    .first<{ everyone: number; unreachable: number }>())!
   const failed = (await c.env.DB.prepare(`SELECT to_email, subject, error FROM outbox WHERE status = 'failed' ORDER BY id DESC LIMIT 20`)
     .all<{ to_email: string; subject: string; error: string }>()).results
-  const unsent = (await c.env.DB.prepare(`SELECT phone, error FROM sms WHERE status = 'failed' ORDER BY id DESC LIMIT 20`)
-    .all<{ phone: string; error: string }>()).results
+  const texted = sms ? await smsSent(c.env) : null
   const keys = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[]
   const texts = await Promise.all(keys.map((k) => getTemplate(c.env.DB, k)))
   const picked = new Set(draft.picked)
@@ -105,7 +127,6 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
           <button>שליחה</button>
         </fieldset>
       </form>
-      <p class="muted">נשלחו היום {stats.today} מתוך 100. ממתינות בתור: {stats.queued}. מעל 40 ביום, השאר יישלחו למחרת.</p>
       {failed.length > 0 && (
         <section>
           <h2>הודעות שנכשלו</h2>
@@ -113,13 +134,25 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
           <form method="post" action="/admin/messages/retry"><button class="ghost">לנסות שוב</button></form>
         </section>
       )}
-      {unsent.length > 0 && (
+      {texted && (
         <section>
-          <h2>הודעות SMS שלא נשלחו</h2>
-          <ul class="list">{unsent.map((m) => <li><bdi dir="ltr">{m.phone}</bdi><div class="muted" dir="ltr">{m.error}</div></li>)}</ul>
+          <h2>הודעות SMS</h2>
+          {texted.report.balance !== undefined && <p>נשארו <strong>{texted.report.balance}</strong> הודעות בחשבון TextMe.</p>}
+          {texted.report.error && <p class="error" role="alert">לא הצלחנו לקרוא מ-TextMe: <bdi dir="ltr">{texted.report.error}</bdi></p>}
+          {texted.rows.length === 0 && <p class="muted">עוד לא נשלחו הודעות.</p>}
+          <ul class="list sent">
+            {texted.rows.map((row) => (
+              <li>
+                <strong>{row.name ?? <bdi>{row.phone}</bdi>}</strong> · {arrival(row, texted.report.deliveries.get(row.shipment_id ?? ''))}
+                <div class="muted">{formatHe(row.at)}{row.name && <> · <bdi>{row.phone}</bdi></>}</div>
+                {row.status !== 'sent' && row.error && <div class="muted" dir="ltr">{row.error}</div>}
+                <details><summary>תוכן ההודעה</summary><p class="pre">{row.body}</p></details>
+              </li>
+            ))}
+          </ul>
+          {texted.rows.length > 0 && <p class="muted">מ-30 הימים האחרונים. אישור הגעה מוצג לשבוע האחרון.</p>}
         </section>
       )}
-      {sms && <p><a class="button ghost" href="/admin/messages/sms">SMS: מה נשלח וכמה נשאר</a></p>}
       {sms && <p class="muted">ההודעות האוטומטיות נשלחות במייל וגם ב-SMS ממספר הטלפון שלך. ב-SMS אין נושא, והוא מוגבל לכ-1,000 תווים.</p>}
       <section>
         <h2>ההודעות האוטומטיות</h2>
@@ -141,56 +174,6 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
 
 const blank: Draft = { to: 'all', picked: [], greet: true, subject: '', body: '', via: 'both' }
 const back = (notice: string) => `/admin/messages?notice=${encodeURIComponent(notice)}`
-
-type SmsRow = { phone: string; body: string; status: string; error: string | null; shipment_id: string | null; at: number; name: string | null }
-
-const WAITING: Record<string, string> = { queued: 'ממתינה לשליחה', sending: 'בשליחה', failed: 'לא נשלחה' }
-/** TextMe's delivery codes: 0 and 102 arrived; -1 and 2 left with no confirmation yet. */
-function arrival(row: SmsRow, report?: Delivery) {
-  if (row.status !== 'sent') return WAITING[row.status]
-  if (!report || ['-1', '2'].includes(String(report.status))) return 'נשלחה'
-  return ['0', '102'].includes(String(report.status)) ? 'הגיע ליעד' : (report.message_he ?? 'לא הגיעה')
-}
-
-messageAdmin.get('/admin/messages/sms', async (c) => {
-  if (!smsConfigured(c.env)) return c.notFound()
-  const [report, { results }] = await Promise.all([
-    smsReport(c.env, Date.now()),
-    c.env.DB.prepare(
-      // Numbers are typed with spaces and dashes; what was sent has neither.
-      `WITH c AS MATERIALIZED (SELECT replace(replace(replace(replace(phone, '-', ''), ' ', ''), '+972', '0'), '.', '') AS phone, name FROM clients)
-       SELECT s.phone, s.body, s.status, s.error, s.shipment_id, coalesce(s.sent_ms, s.created_ms) AS at,
-         (SELECT name FROM c WHERE c.phone = s.phone LIMIT 1) AS name
-       FROM sms s ORDER BY s.id DESC LIMIT 100`,
-    ).all<SmsRow>(),
-  ])
-
-  return c.html(
-    <AdminLayout title="הודעות" user={c.get('user')} bare>
-      <h1>הודעות SMS</h1>
-      {report.balance !== undefined && (
-        <>
-          <p class="total">{report.balance}</p>
-          <p class="center">הודעות SMS נשארו בחשבון TextMe</p>
-        </>
-      )}
-      {report.error && <p class="error" role="alert">לא הצלחנו לקרוא מ-TextMe: <bdi dir="ltr">{report.error}</bdi></p>}
-      {results.length === 0 && <p class="muted">עוד לא נשלחו הודעות.</p>}
-      <ul class="list">
-        {results.map((row) => (
-          <li>
-            <strong>{row.name ?? <bdi>{row.phone}</bdi>}</strong> · {arrival(row, report.deliveries.get(row.shipment_id ?? ''))}
-            <div class="muted">{formatHe(row.at)}{row.name && <> · <bdi>{row.phone}</bdi></>}</div>
-            {row.status !== 'sent' && row.error && <div class="muted" dir="ltr">{row.error}</div>}
-            <details><summary>תוכן ההודעה</summary><p class="pre">{row.body}</p></details>
-          </li>
-        ))}
-      </ul>
-      <p class="muted">ההודעות מ-30 הימים האחרונים. אישור הגעה מ-TextMe מוצג לשבוע האחרון.</p>
-      <p class="center"><a href="/admin/messages">חזרה להודעות</a></p>
-    </AdminLayout>,
-  )
-})
 
 messageAdmin.get('/admin/messages', (c) => {
   const client = Number(c.req.query('client'))

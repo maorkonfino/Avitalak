@@ -5,8 +5,8 @@ import { RetryLater, send } from './resend'
 /** 0 = sign-in codes, 1 = appointment mail, 2 = messages to many clients. */
 export type Mail = { to: string; subject: string; body: string; priority: 0 | 1 | 2; dedupeKey?: string }
 
-const DAILY_LIMIT = 100
-const BULK_LIMIT = 40 // the rest of the day is reserved for codes and appointments
+const DAILY_LIMIT = 300 // below what Gmail allows her, which her own mail shares
+const BULK_LIMIT = 200 // the rest of the day is reserved for codes and appointments
 const PAUSE_MS = 120 // Resend accepts about 10 requests a second, and Gmail more
 const PER_RUN = 20 // stays inside the free plan's per-invocation limits
 const STUCK_MS = 10 * 60_000

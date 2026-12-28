@@ -60,7 +60,7 @@ instead of through Resend.
    (Advanced) and allows sending.
 
 A password change or withdrawn permission stops sending; messages wait in the queue and ניהול shows a
-warning. The site keeps its own limit of 100 messages a day.
+warning. The site keeps its own limit of 300 messages a day.
 
 ## Text messages (SMS)
 
@@ -106,5 +106,6 @@ management ignores her Google calendar.
 
 ## Limits of the free plan
 
-100 emails a day, 3,000 a month. Messages to everyone stop at 40 a day and continue the next day.
+The site sends up to 300 emails a day, and messages to everyone stop at 200 a day and continue the next day.
+Without Gmail, Resend's free plan allows 100 a day, 3,000 a month.
 Download a backup now and then from הגדרות: the database keeps only 7 days of history.
