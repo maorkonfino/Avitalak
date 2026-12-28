@@ -1,15 +1,24 @@
-// Moving an appointment by dragging it: with the mouse, or by holding a finger on it and then moving.
+// Moving an appointment by dragging it, with a finger or the mouse.
 ;(() => {
   const calendar = document.querySelector('.cal')
   if (!calendar) return
   const first = Number(calendar.dataset.first) // the minute of the day at the top; a pixel is a minute
   const STEP = 15
-  const HOLD_MS = 400
+  const SLACK = 6 // a finger is never perfectly still, so less than this is a tap
   const EDGE = 70
 
   let drag = null
 
   const clock = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+
+  // A link brings the phone's own long-press behaviour, which takes the gesture over. So the script opens it instead.
+  for (const item of calendar.querySelectorAll('[data-move]')) {
+    item.dataset.href = item.getAttribute('href')
+    item.removeAttribute('href')
+    item.tabIndex = 0
+    item.setAttribute('role', 'link')
+  }
+  const open = (item) => location.assign(item.dataset.href)
 
   function lift() {
     const { item } = drag
@@ -48,7 +57,6 @@
 
   function cancel() {
     if (!drag) return
-    clearTimeout(drag.timer)
     clearInterval(drag.scroller)
     drag.ghost?.remove()
     drag.item.classList.remove('moving')
@@ -74,63 +82,30 @@
     alert(res?.status === 409 ? 'הזמן הזה חופף לתור אחר.' : 'לא הצלחנו להעביר את התור. רענני ונסי שוב.')
   }
 
-  const start = (item, point) => {
-    cancel()
-    drag = { item, x: point.clientX, y: point.clientY, from: [point.clientX, point.clientY], grabbed: point.clientY - item.getBoundingClientRect().top }
-  }
-  const moved = (point) => Math.hypot(point.clientX - drag.from[0], point.clientY - drag.from[1])
-  const to = (point) => {
-    drag.x = point.clientX
-    drag.y = point.clientY
-    follow()
-  }
-  // The click that ends a drag must not open the appointment.
-  let justDropped = false
-  const finish = () => {
-    justDropped = true
-    setTimeout(() => (justDropped = false), 100)
-    drop()
-  }
-  calendar.addEventListener('click', (e) => justDropped && e.preventDefault(), true)
-
-  calendar.addEventListener('mousedown', (e) => {
+  calendar.addEventListener('pointerdown', (e) => {
     const item = e.target.closest('[data-move]')
-    if (item && e.button === 0) start(item, e)
+    if (!item || e.button !== 0 || !e.isPrimary) return
+    cancel()
+    drag = { item, id: e.pointerId, x: e.clientX, y: e.clientY, from: [e.clientX, e.clientY], grabbed: e.clientY - item.getBoundingClientRect().top }
   })
-  document.addEventListener('mousemove', (e) => {
-    if (!drag || drag.touch) return
+  document.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return
     if (!drag.ghost) {
-      if (moved(e) < 5) return
+      if (Math.hypot(e.clientX - drag.from[0], e.clientY - drag.from[1]) < SLACK) return
       lift()
     }
-    to(e)
+    drag.x = e.clientX
+    drag.y = e.clientY
+    follow()
   })
-  document.addEventListener('mouseup', () => {
-    if (!drag || drag.touch) return
-    if (drag.ghost) finish()
-    else cancel()
+  document.addEventListener('pointerup', (e) => {
+    if (!drag || e.pointerId !== drag.id) return
+    if (drag.ghost) return drop()
+    const { item } = drag
+    cancel()
+    open(item)
   })
-
-  calendar.addEventListener('touchstart', (e) => {
-    const item = e.target.closest('[data-move]')
-    if (!item || e.touches.length > 1) return cancel()
-    start(item, e.touches[0])
-    drag.touch = true
-    drag.timer = setTimeout(lift, HOLD_MS)
-  }, { passive: true })
-  // Not passive: once lifted, the finger moves the appointment and not the page.
-  document.addEventListener('touchmove', (e) => {
-    if (!drag?.touch) return
-    if (!drag.ghost) return moved(e.touches[0]) > 10 ? cancel() : undefined
-    e.preventDefault()
-    to(e.touches[0])
-  }, { passive: false })
-  document.addEventListener('touchend', (e) => {
-    if (!drag?.touch) return
-    if (!drag.ghost) return cancel()
-    e.preventDefault()
-    finish()
-  }, { passive: false })
-  document.addEventListener('touchcancel', () => drag?.touch && cancel())
+  document.addEventListener('pointercancel', (e) => drag?.id === e.pointerId && cancel())
+  calendar.addEventListener('keydown', (e) => e.key === 'Enter' && e.target.dataset.move && open(e.target))
   calendar.addEventListener('contextmenu', (e) => e.target.closest('[data-move]') && e.preventDefault())
 })()
