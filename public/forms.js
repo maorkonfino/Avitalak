@@ -34,3 +34,12 @@
   for (const type of ['input', 'change']) document.addEventListener(type, (e) => clear(e.target.form), true)
   document.addEventListener('click', (e) => clear(e.target.closest?.('button, input[type=submit]')?.form), true)
 })()
+
+// A "saved" or "sent" message travels in the address. It is shown once, so a refresh does not repeat it.
+;(() => {
+  const url = new URL(location.href)
+  const once = ['notice', 'saved', 'tested', 'done', 'booked', 'waiting', 'taken'].filter((name) => url.searchParams.has(name))
+  if (!once.length) return
+  for (const name of once) url.searchParams.delete(name)
+  history.replaceState(history.state, '', url)
+})()
