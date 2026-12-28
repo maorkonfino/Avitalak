@@ -6,6 +6,7 @@ import { calendarConnected, syncBusy } from './calendar/google'
 import type { App, Env } from './env'
 import { cleanUp, queueReminders } from './mail/jobs'
 import { flush } from './mail/outbox'
+import { flushSms } from './mail/sms'
 import { account } from './pages/account'
 import { booking } from './pages/booking'
 import { confirm } from './pages/confirm'
@@ -41,6 +42,7 @@ export default {
     await pushEvents(env)
     await queueReminders(env, event.scheduledTime)
     await flush(env, Date.now())
+    await flushSms(env, Date.now())
     await cleanUp(env, Date.now())
   },
 }

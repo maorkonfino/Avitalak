@@ -11,6 +11,9 @@ export default defineConfig(async () => ({
           SESSION_SECRET: 'test-secret',
           ADMIN_EMAILS: 'owner@example.com',
           SITE_URL: 'http://site.test',
+          // Off unless a test turns it on, whatever .dev.vars holds.
+          TEXTME_USERNAME: '',
+          TEXTME_TOKEN: '',
         },
       },
     }),

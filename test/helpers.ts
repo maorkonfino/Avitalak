@@ -41,10 +41,10 @@ export async function signIn(email: string): Promise<string> {
 }
 
 export async function wipe() {
-  for (const t of ['appointments', 'waitlist', 'clients', 'outbox', 'codes', 'sessions', 'overrides', 'templates', 'calendar_busy', 'photos', 'gmail', 'calendar_removals']) {
+  for (const t of ['appointments', 'waitlist', 'clients', 'outbox', 'codes', 'sessions', 'overrides', 'templates', 'calendar_busy', 'photos', 'gmail', 'calendar_removals', 'sms']) {
     await env.DB.exec(`DELETE FROM ${t}`)
   }
-  await env.DB.exec(`DELETE FROM settings WHERE key LIKE 'calendar%'`)
+  await env.DB.exec(`DELETE FROM settings WHERE key LIKE 'calendar%' OR key LIKE 'sms%'`)
 }
 
 /** Joining the waiting list is only for times that are full: her calendar is busy while this runs. */

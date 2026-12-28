@@ -5,6 +5,7 @@ export type Client = {
   email: string | null
   notes: string
   marketing_opt_in: number
+  sms_opt_in: number
   created_at: number
 }
 
@@ -20,18 +21,19 @@ export function getClientByEmail(db: D1Database, email: string): Promise<Client 
 
 export async function upsertClientByEmail(
   db: D1Database,
-  c: { email: string; name: string; phone: string; optIn?: boolean },
+  c: { email: string; name: string; phone: string; optIn?: boolean; smsOptIn?: boolean },
   /** Only when the person saw their current choice, so an empty box means "no". */
   replaceConsent = false,
 ): Promise<Client> {
   const row = await db
     .prepare(
-      `INSERT INTO clients (email, name, phone, marketing_opt_in, created_at) VALUES (?1, ?2, ?3, ?4, ?5)
+      `INSERT INTO clients (email, name, phone, marketing_opt_in, created_at, sms_opt_in) VALUES (?1, ?2, ?3, ?4, ?5, ?7)
        ON CONFLICT (email) DO UPDATE SET name = ?2, phone = ?3, marketing_opt_in = CASE WHEN ?6 = 1 THEN ?4 ELSE max(marketing_opt_in, ?4) END,
-         unsubscribed = CASE WHEN ?4 = 1 THEN 0 ELSE unsubscribed END
+         sms_opt_in = CASE WHEN ?8 = 0 THEN sms_opt_in WHEN ?6 = 1 THEN ?7 ELSE max(sms_opt_in, ?7) END,
+         unsubscribed = CASE WHEN ?4 = 1 OR ?7 = 1 THEN 0 ELSE unsubscribed END
        RETURNING *`,
     )
-    .bind(normalizeEmail(c.email), c.name.trim(), c.phone.trim(), c.optIn ? 1 : 0, Date.now(), replaceConsent ? 1 : 0)
+    .bind(normalizeEmail(c.email), c.name.trim(), c.phone.trim(), c.optIn ? 1 : 0, Date.now(), replaceConsent ? 1 : 0, c.smsOptIn ? 1 : 0, c.smsOptIn === undefined ? 0 : 1)
     .first<Client>()
   return row!
 }

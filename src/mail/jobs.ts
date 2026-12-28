@@ -10,6 +10,7 @@ import { inPart, type Part } from '../lib/waitlist'
 import { confirmToken } from './confirm'
 import { approvalLine } from './html'
 import { enqueue, flush, type Mail } from './outbox'
+import { flushSms, localMobile, queueSms, smsConfigured, type Sms } from './sms'
 import { fill, getTemplate, render } from './templates'
 
 const EVENTS = { booked: 'תור חדש', moved: 'תור שונה', cancelled: 'תור בוטל' }
@@ -28,7 +29,9 @@ export async function notify(env: Env, kind: keyof typeof EVENTS, apptId: number
     event: EVENTS[kind],
   }
   const mails: Mail[] = []
-  if (a.client_email) mails.push({ to: a.client_email, priority: 1, ...(await render(env.DB, kind, vars)) })
+  const message = await render(env.DB, kind, vars)
+  if (a.client_email) mails.push({ to: a.client_email, priority: 1, ...message })
+  await queueSms(env, [{ phone: a.client_phone, body: message.body }])
   if (byClient) {
     const notice = await render(env.DB, 'admin_notice', { ...vars, link: `${env.SITE_URL}/admin?date=${toLocal(a.start_ms).date}` })
     // A manager who books for herself already has the confirmation.
@@ -50,18 +53,19 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
   if (startMs <= now) return
   const { date } = toLocal(startMs)
   const { results } = await env.DB.prepare(
-    `SELECT w.client_id, w.part, c.name AS client_name, c.email, t.*,
+    `SELECT w.client_id, w.part, c.name AS client_name, c.email, c.phone, t.*,
        (SELECT text FROM addresses WHERE id = t.address_id) AS address FROM waitlist w
      JOIN clients c ON c.id = w.client_id JOIN treatments t ON t.id = w.treatment_id
      WHERE w.date <= ?1 AND coalesce(w.date_to, w.date) >= ?1 AND c.email IS NOT NULL AND t.active = 1 ORDER BY w.id LIMIT 80`,
   )
     .bind(date)
-    .all<Treatment & { address: string; client_id: number; part: Part; client_name: string; email: string }>()
+    .all<Treatment & { address: string; client_id: number; part: Part; client_name: string; email: string; phone: string }>()
   if (!results.length) return
 
   const fits = await openSlotsFor(env.DB, results, date, now)
   const template = await getTemplate(env.DB, 'freed')
   const mails = new Map<number, Mail>()
+  const texts: Sms[] = []
   for (const w of results) {
     // A start that runs into the freed time was blocked until now.
     const opened = (fits.get(w.id) ?? []).filter(
@@ -70,15 +74,13 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
     if (!opened.length || mails.has(w.client_id)) continue
     const when = formatHe(opened.includes(startMs) ? startMs : opened[0]!)
     const vars = { name: w.client_name, treatment: w.name, address: w.address, when, link: `${env.SITE_URL}/book/${w.id}?date=${date}` }
-    mails.set(w.client_id, {
-      to: w.email,
-      priority: 1,
-      dedupeKey: `freed:${w.client_id}:${startMs}`,
-      subject: fill(template.subject, vars),
-      body: fill(template.body, vars),
-    })
+    const dedupeKey = `freed:${w.client_id}:${startMs}`
+    const body = fill(template.body, vars)
+    mails.set(w.client_id, { to: w.email, priority: 1, dedupeKey, subject: fill(template.subject, vars), body })
+    texts.push({ phone: w.phone, body, dedupeKey })
   }
   await enqueue(env.DB, [...mails.values()])
+  await queueSms(env, texts)
 }
 
 const CHANGES_PER_DAY = 10
@@ -95,7 +97,7 @@ export async function tooManyChanges(db: D1Database, email: string): Promise<boo
 /** Sends what is queued after the response, without making the visitor wait. */
 export function sendSoon(c: Context<App>): void {
   try {
-    c.executionCtx.waitUntil(flush(c.env, Date.now()))
+    c.executionCtx.waitUntil(flush(c.env, Date.now()).then(() => flushSms(c.env, Date.now())))
   } catch {
     // No execution context (tests): the cron picks the queue up.
   }
@@ -113,32 +115,36 @@ export async function queueReminders(env: Env, now: number): Promise<void> {
   // Booked or moved today: that email just arrived, a reminder on top of it says nothing new.
   const midnight = toUtc(local.date, 0)
   const due = (await between(env.DB, from, to)).filter(
-    (a) => a.status === 'booked' && a.client_email && a.start_ms >= from && a.updated_at < midnight,
+    (a) =>
+      a.status === 'booked' && a.start_ms >= from && a.updated_at < midnight &&
+      (a.client_email || (smsConfigured(env) && localMobile(a.client_phone))),
   )
   if (!due.length) return
   const template = await getTemplate(env.DB, 'reminder')
   const tokens = await Promise.all(due.map((a) => confirmToken(env, a)))
+  const messages = due.map((a, i) => {
+    const vars = {
+      name: a.client_name,
+      treatment: a.treatment_name,
+      when: formatHe(a.start_ms),
+      price: price(a.price_ils),
+      address: a.address,
+      link: `${env.SITE_URL}/account`,
+    }
+    return {
+      appointment: a,
+      priority: 1 as const,
+      dedupeKey: `reminder:${a.id}:${a.start_ms}`,
+      subject: fill(template.subject, vars),
+      // Added here rather than in the template, so wording she changed still gets the button.
+      body: `${fill(template.body, vars)}\n\n${approvalLine(`${env.SITE_URL}/confirm/${tokens[i]}`)}`,
+    }
+  })
   await enqueue(
     env.DB,
-    due.map((a, i) => {
-      const vars = {
-        name: a.client_name,
-        treatment: a.treatment_name,
-        when: formatHe(a.start_ms),
-        price: price(a.price_ils),
-        address: a.address,
-        link: `${env.SITE_URL}/account`,
-      }
-      return {
-        to: a.client_email!,
-        priority: 1,
-        dedupeKey: `reminder:${a.id}:${a.start_ms}`,
-        subject: fill(template.subject, vars),
-        // Added here rather than in the template, so wording she changed still gets the button.
-        body: `${fill(template.body, vars)}\n\n${approvalLine(`${env.SITE_URL}/confirm/${tokens[i]}`)}`,
-      }
-    }),
+    messages.flatMap(({ appointment, ...m }) => (appointment.client_email ? [{ ...m, to: appointment.client_email }] : [])),
   )
+  await queueSms(env, messages.map((m) => ({ phone: m.appointment.client_phone, body: m.body, dedupeKey: m.dedupeKey })))
 }
 
 export async function cleanUp(env: Env, now: number): Promise<void> {
@@ -148,5 +154,6 @@ export async function cleanUp(env: Env, now: number): Promise<void> {
     env.DB.prepare('DELETE FROM codes WHERE created_ms < ?').bind(now - day),
     env.DB.prepare('DELETE FROM sessions WHERE expires_ms < ?').bind(now),
     env.DB.prepare(`DELETE FROM outbox WHERE status != 'queued' AND created_ms < ?`).bind(now - 30 * day),
+    env.DB.prepare(`DELETE FROM sms WHERE status != 'queued' AND created_ms < ?`).bind(now - 30 * day),
   ])
 }

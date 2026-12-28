@@ -7,6 +7,7 @@ import type { App } from '../env'
 import { gmailConfigured, gmailConnection } from '../mail/gmail'
 import { formatHe, toLocal } from '../lib/time'
 import { readForm } from '../pages/forms'
+import { sendSms, SMS_SENDER, smsConfigured } from '../mail/sms'
 import { AdminLayout } from './layout'
 
 export const systemAdmin = new Hono<App>()
@@ -21,11 +22,12 @@ const FIELDS = [
 async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 = 200) {
   const settings = await getSettings(c.env.DB)
   const connected = calendarConnected(c.env)
+  const smsError = await c.env.DB.prepare("SELECT value FROM settings WHERE key = 'smsError'").first<string>('value')
   const calendar = await calendarStatus(c.env.DB)
   const gmail = gmailConfigured(c.env) ? await gmailConnection(c.env.DB) : null
   const [title, intro, full] = [await aboutText(c.env.DB, 'title'), await aboutText(c.env.DB, 'intro'), await aboutText(c.env.DB, 'full')]
   return c.html(
-    <AdminLayout title="הגדרות" user={c.get('user')} error={error} notice={c.req.query('saved') ? 'נשמר.' : undefined}>
+    <AdminLayout title="הגדרות" user={c.get('user')} error={error} notice={c.req.query('saved') ? 'נשמר.' : c.req.query('tested') ? 'הודעת הבדיקה נשלחה.' : undefined}>
       <section class="panel">
         <form method="post" action="/admin/settings">
           {FIELDS.map((f) => (
@@ -48,6 +50,16 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
           <>
             {gmail?.broken ? <p class="error">ההרשאה של {gmail.email} פגה. צריך לאשר מחדש.</p> : <p>{gmail ? `נשלח מ-${gmail.email}` : 'לא מחובר.'}</p>}
             <p><a class="button ghost" href="/connect-gmail">{gmail ? 'חיבור מחדש' : 'חיבור ל-Gmail'}</a></p>
+          </>
+        )}
+        <h2>SMS</h2>
+        {!smsConfigured(c.env) ? (
+          <p class="muted">שליחת SMS עוד לא הוגדרה.</p>
+        ) : (
+          <>
+            <p>הודעות ללקוחות נשלחות גם ב-SMS מהמספר {SMS_SENDER}.</p>
+            {smsError && <p class="error">השליחה האחרונה נכשלה: <bdi dir="ltr">{smsError}</bdi></p>}
+            <form method="post" action="/admin/sms-test"><button class="ghost">שליחת SMS בדיקה אליי</button></form>
           </>
         )}
         <h2>יומן Google</h2>
@@ -77,6 +89,13 @@ async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 =
 }
 
 systemAdmin.get('/admin/settings', (c) => settingsPage(c))
+
+systemAdmin.post('/admin/sms-test', async (c) => {
+  if (!smsConfigured(c.env)) return c.notFound()
+  const answer = await sendSms(c.env, SMS_SENDER, 'בדיקה מהאתר של אביטל').catch((e) => ({ status: -1, message: String(e) }))
+  if (answer.status !== 0) return settingsPage(c, `לא נשלח: ${answer.status} ${answer.message}`, 400)
+  return c.redirect('/admin/settings?tested=1')
+})
 
 systemAdmin.post('/admin/calendar-sync', async (c) => {
   await syncBusy(c.env, Date.now())

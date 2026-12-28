@@ -1,9 +1,10 @@
 import { Hono, type Context } from 'hono'
 import { listAddresses } from '../db/addresses'
-import type { App } from '../env'
+import type { App, Env } from '../env'
 import { sendSoon } from '../mail/jobs'
 import { DEFAULT_TEMPLATES, getTemplate, type TemplateKey } from '../mail/templates'
 import { readForm } from '../pages/forms'
+import { queueSms, SMS_MAX_LENGTH, smsConfigured } from '../mail/sms'
 import { AdminLayout } from './layout'
 
 export const messageAdmin = new Hono<App>()
@@ -30,20 +31,24 @@ const Insert = ({ words }: { words: string[] }) => (
 )
 
 async function page(c: Context<App>, draft: Draft, error?: string, status: 200 | 400 = 200) {
+  const sms = smsConfigured(c.env)
   const { results: clients } = await c.env.DB.prepare(
-    `SELECT id, name, unsubscribed FROM clients WHERE email IS NOT NULL ORDER BY name LIMIT 500`,
-  ).all<Recipient>()
+    // With SMS on, a phone is enough to reach someone.
+    `SELECT id, name, unsubscribed FROM clients WHERE email IS NOT NULL OR (?1 AND phone != '') ORDER BY name LIMIT 500`,
+  ).bind(sms ? 1 : 0).all<Recipient>()
   const stats = (await c.env.DB.prepare(
     `SELECT
-       (SELECT count(*) FROM clients WHERE email IS NOT NULL AND marketing_opt_in = 1 AND unsubscribed = 0) AS everyone,
-       (SELECT count(*) FROM clients WHERE email IS NULL) AS unreachable,
+       (SELECT count(*) FROM clients WHERE unsubscribed = 0 AND ((email IS NOT NULL AND marketing_opt_in = 1) OR (?2 AND sms_opt_in = 1))) AS everyone,
+       (SELECT count(*) FROM clients WHERE email IS NULL AND NOT ?2) AS unreachable,
        (SELECT count(*) FROM outbox WHERE status = 'queued') AS queued,
        (SELECT count(*) FROM outbox WHERE status = 'sent' AND sent_ms >= ?1) AS today`,
   )
-    .bind(Date.now() - (Date.now() % 86_400_000))
+    .bind(Date.now() - (Date.now() % 86_400_000), sms ? 1 : 0)
     .first<{ everyone: number; unreachable: number; queued: number; today: number }>())!
   const failed = (await c.env.DB.prepare(`SELECT to_email, subject, error FROM outbox WHERE status = 'failed' ORDER BY id DESC LIMIT 20`)
     .all<{ to_email: string; subject: string; error: string }>()).results
+  const unsent = (await c.env.DB.prepare(`SELECT phone, error FROM sms WHERE status = 'failed' ORDER BY id DESC LIMIT 20`)
+    .all<{ phone: string; error: string }>()).results
   const keys = Object.keys(DEFAULT_TEMPLATES) as TemplateKey[]
   const texts = await Promise.all(keys.map((k) => getTemplate(c.env.DB, k)))
   const picked = new Set(draft.picked)
@@ -101,6 +106,13 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
           <form method="post" action="/admin/messages/retry"><button class="ghost">לנסות שוב</button></form>
         </section>
       )}
+      {unsent.length > 0 && (
+        <section>
+          <h2>הודעות SMS שלא נשלחו</h2>
+          <ul class="list">{unsent.map((m) => <li><bdi dir="ltr">{m.phone}</bdi><div class="muted" dir="ltr">{m.error}</div></li>)}</ul>
+        </section>
+      )}
+      {sms && <p class="muted">כל הודעה נשלחת גם ב-SMS ממספר הטלפון שלך, באותו נוסח (בלי הנושא). הודעה ארוכה מ-1,000 תווים נשלחת במייל בלבד.</p>}
       <section>
         <h2>ההודעות האוטומטיות</h2>
         <p class="muted">נשלחות לבד. המילים בסוגריים, כמו {'{שם}'}, מתחלפות בפרטים של כל תור.</p>
@@ -126,6 +138,25 @@ messageAdmin.get('/admin/messages', (c) => {
   const client = Number(c.req.query('client'))
   return page(c, client ? { ...blank, to: 'picked', picked: [client] } : blank)
 })
+
+/** The same message by SMS: a promotion only to those who agreed to SMS, each with their own way out. */
+async function textMany(env: Env, draft: Draft, bulk: boolean) {
+  if (!smsConfigured(env)) return { queued: 0, tooLong: false }
+  const who = [
+    draft.to === 'all' ? '1' : 'id IN (SELECT value FROM json_each(?1))',
+    ...(bulk ? ['sms_opt_in = 1', 'unsubscribed = 0'] : []),
+  ].join(' AND ')
+  const statement = env.DB.prepare(`SELECT name, phone, unsub_token FROM clients WHERE ${who} ORDER BY id LIMIT 500`)
+  const { results } = await (draft.to === 'all' ? statement : statement.bind(JSON.stringify(draft.picked)))
+    .all<{ name: string; phone: string; unsub_token: string }>()
+  const body = fromWords((draft.greet ? 'היי {שם},\n\n' : '') + draft.body)
+  const messages = results.map((x) => ({
+    phone: x.phone,
+    priority: bulk ? (2 as const) : (1 as const),
+    body: body.replaceAll('{{name}}', () => x.name) + (bulk ? `\n\nלהסרה: ${env.SITE_URL}/unsubscribe/${x.unsub_token}` : ''),
+  }))
+  return { queued: await queueSms(env, messages), tooLong: messages.some((m) => m.body.length > SMS_MAX_LENGTH) }
+}
 
 messageAdmin.post('/admin/messages', async (c) => {
   const form = await c.req.parseBody({ all: true })
@@ -155,8 +186,10 @@ messageAdmin.post('/admin/messages', async (c) => {
   )
   const values = [subject, body, c.env.SITE_URL, Date.now(), bulk ? 2 : 1]
   const { meta } = await statement.bind(...values, ...(draft.to === 'all' ? [] : [JSON.stringify(draft.picked)])).run()
+  const texts = await textMany(c.env, draft, bulk)
   sendSoon(c)
-  return c.redirect(back(meta.changes ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אף אחת לא אישרה לקבל הודעות, או שאין דוא״ל.'))
+  const done = meta.changes || texts.queued ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אף אחת לא אישרה לקבל הודעות, או שאין דוא״ל.'
+  return c.redirect(back(texts.tooLong ? `${done} היא ארוכה מדי ל-SMS ולכן לא תישלח כך.` : done))
 })
 
 async function editor(c: Context<App>, key: TemplateKey, error?: string, status: 200 | 400 = 200) {

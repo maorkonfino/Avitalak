@@ -11,6 +11,9 @@ export type Env = {
   /** The OAuth client used to send from her Gmail. Both or neither. */
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string
+  /** The TextMe account that sends text messages from her number. Both or neither. */
+  TEXTME_USERNAME?: string
+  TEXTME_TOKEN?: string
 }
 
 export type User = { email: string; isAdmin: boolean }

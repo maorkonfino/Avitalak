@@ -62,6 +62,19 @@ instead of through Resend.
 A password change or withdrawn permission stops sending; messages wait in the queue and ניהול shows a
 warning. The site keeps its own limit of 100 messages a day.
 
+## Text messages (SMS)
+
+Every message a client gets by email is also sent by SMS from her number, through
+[TextMe](https://textme.co.il). Sign-in codes and the notices to her are email only. Without the two secrets
+below the feature is off.
+
+1. Open a TextMe account, buy credit, and verify her number as a sender.
+2. In TextMe: Settings, API Token Management, create a token. It expires after two years.
+3. `npx wrangler secret put TEXTME_USERNAME` and `npx wrangler secret put TEXTME_TOKEN`.
+4. In management, under הגדרות, press **שליחת SMS בדיקה אליי**.
+
+Promotions go by SMS only to clients who agreed to SMS specifically.
+
 ## Her Google Calendar
 
 Appointments are written into her own calendar (moved and removed with them), and times she is busy there

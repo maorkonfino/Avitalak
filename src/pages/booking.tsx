@@ -14,6 +14,7 @@ import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
 import { inPart, isPart, MAX_RANGE_DAYS, PARTS, type Part } from '../lib/waitlist'
 import { notify, sendSoon, tooManyChanges } from '../mail/jobs'
+import { smsConfigured } from '../mail/sms'
 import { clientIp, localPath, readForm, validDate, validEmail, validName, validPhone } from './forms'
 import { Layout } from './layout'
 import { CodeForm, SlotPicker } from './parts'
@@ -85,8 +86,8 @@ async function picker(c: Context<App>, t: Treatment, opts: { date?: string; erro
   )
 }
 
-function DetailsPage({ t, address, start, client, email, user, error }: {
-  t: Treatment; address: string; start: number; client: Client | null; email: string; user: App['Variables']['user']; error?: string
+function DetailsPage({ t, address, start, client, email, user, error, sms }: {
+  sms: boolean; t: Treatment; address: string; start: number; client: Client | null; email: string; user: App['Variables']['user']; error?: string
 }) {
   return (
     <Layout title="פרטים" user={user}>
@@ -105,6 +106,7 @@ function DetailsPage({ t, address, start, client, email, user, error }: {
           </div>
           <label class="check"><input type="checkbox" name="policy" required data-error="יש לאשר את מדיניות הביטולים" />קראתי ואני מאשרת את מדיניות הביטולים</label>
           <label class="check"><input type="checkbox" name="optin" checked={!!client?.marketing_opt_in} />אשמח לקבל עדכונים ומבצעים במייל</label>
+          {sms && <label class="check"><input type="checkbox" name="smsOptin" checked={!!client?.sms_opt_in} />אשמח לקבל עדכונים ומבצעים גם ב-SMS</label>}
           <button>{user ? 'קביעת התור' : 'שליחת קוד אישור'}</button>
         </form>
       </section>
@@ -125,7 +127,7 @@ booking.get('/book/:id/details', async (c) => {
   if (!(await isOpen(c.env.DB, t, start, Date.now()))) return picker(c, t, { error: TAKEN })
   const user = c.get('user')
   const client = user ? await getClientByEmail(c.env.DB, user.email) : null
-  return c.html(<DetailsPage t={t} address={await addressOf(c.env.DB, t.address_id)} start={start} client={client} email={user?.email ?? ''} user={user} />)
+  return c.html(<DetailsPage sms={smsConfigured(c.env)} t={t} address={await addressOf(c.env.DB, t.address_id)} start={start} client={client} email={user?.email ?? ''} user={user} />)
 })
 
 /** Reads and checks the details form; the same fields come back with the code. */
@@ -138,6 +140,8 @@ async function readDetails(c: Context<App>) {
     phone: f('phone'),
     email: normalizeEmail(user?.email ?? f('email')),
     optIn: f('optin') === 'on',
+    // Undefined while the box is not shown, so a standing answer is left as it is.
+    smsOptIn: smsConfigured(c.env) ? f('smsOptin') === 'on' : undefined,
   }
   const error = !validName(d.name) ? 'חסר שם.'
     : !validPhone(d.phone) ? 'מספר הטלפון לא תקין.'
@@ -150,7 +154,7 @@ async function readDetails(c: Context<App>) {
 type Details = Awaited<ReturnType<typeof readDetails>>
 
 const carried = (d: Details) => ({
-  start: String(d.start), name: d.name, phone: d.phone, email: d.email, policy: 'on', optin: d.optIn ? 'on' : '',
+  start: String(d.start), name: d.name, phone: d.phone, email: d.email, policy: 'on', optin: d.optIn ? 'on' : '', smsOptin: d.smsOptIn ? 'on' : '',
 })
 
 async function complete(c: Context<App>, t: Treatment, d: Details) {
@@ -181,7 +185,7 @@ booking.post('/book/:id/details', async (c) => {
   const user = c.get('user')
   if (d.error) {
     const client = user ? await getClientByEmail(c.env.DB, user.email) : null
-    return c.html(<DetailsPage t={t} address={await addressOf(c.env.DB, t.address_id)} start={d.start} client={client} email={d.email} user={user} error={d.error} />, 400)
+    return c.html(<DetailsPage sms={smsConfigured(c.env)} t={t} address={await addressOf(c.env.DB, t.address_id)} start={d.start} client={client} email={d.email} user={user} error={d.error} />, 400)
   }
   if (!(await isOpen(c.env.DB, t, d.start, Date.now()))) return picker(c, t, { error: TAKEN })
   if (user) return complete(c, t, d)
