@@ -133,7 +133,7 @@ describe('her Google calendar', () => {
     expect(await offered()).not.toContain(slots[0])
   })
 
-  const details = (start: number) => ({ start: String(start), name: 'דנה', phone: '050-1234567', email: 'dana@x.com', policy: 'on' })
+  const details = (start: number) => ({ start: String(start), first_name: 'דנה', last_name: 'לוי', phone: '050-1234567', email: 'dana@x.com', policy: 'on' })
 
   it('refuses a time that filled up in her calendar a moment ago', async () => {
     await post('/book/3/details', details(slots[0]!))

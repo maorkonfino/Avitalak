@@ -20,13 +20,13 @@ beforeEach(async () => {
 })
 
 const details = (start: number, extra: Record<string, string> = {}) => ({
-  start: String(start), name: 'דנה', phone: '050-1234567', email: 'dana@x.com', policy: 'on', ...extra,
+  start: String(start), first_name: 'דנה', last_name: 'לוי', phone: '050-1234567', email: 'dana@x.com', policy: 'on', ...extra,
 })
 const count = async () => (await env.DB.prepare(`SELECT count(*) AS n FROM appointments WHERE status='booked'`).first<{ n: number }>())!.n
 
 async function bookAs(email: string, start: number, name = 'דנה') {
-  await post('/book/3/details', details(start, { email, name }))
-  const res = await post('/book/3/confirm', { ...details(start, { email, name }), code: await codeFor(email) })
+  await post('/book/3/details', details(start, { email, first_name: name }))
+  const res = await post('/book/3/confirm', { ...details(start, { email, first_name: name }), code: await codeFor(email) })
   return res.headers.get('set-cookie')!.split(';')[0]!
 }
 const apptOf = async (email: string) => (await forClient(env.DB, (await getClientByEmail(env.DB, email))!.id))[0]!
@@ -65,7 +65,7 @@ describe('booking', () => {
     expect(await res.text()).toContain('כבר לא פנויה')
     expect(await mails()).toHaveLength(0)
   })
-  it.each([['policy', ''], ['name', ' '], ['phone', 'abc'], ['email', 'nope']])('requires a valid %s', async (field, value) => {
+  it.each([['policy', ''], ['first_name', ' '], ['phone', 'abc'], ['email', 'nope']])('requires a valid %s', async (field, value) => {
     const res = await post('/book/3/details', details(slots[0]!, { [field]: value }))
     expect(res.status).toBe(400)
     expect(await mails()).toHaveLength(0)
@@ -86,7 +86,7 @@ describe('booking', () => {
   it('does not redirect to another site after sign-in', async () => {
     await post('/login', { email: 'a@x.com' })
     const res = await post('/login/confirm', { email: 'a@x.com', code: await codeFor('a@x.com'), next: '//evil.example' })
-    expect(res.headers.get('location')).toBe('/account')
+    expect(res.headers.get('location')).toBe('/signup?next=%2Faccount')
   })
 })
 
@@ -119,7 +119,7 @@ describe('my account', () => {
   })
   it('emails the waiting list when a time is freed', async () => {
     const waiting = await signIn('wait@x.com')
-    await whileFull(() => post('/waitlist', { treatment: '3', date, name: 'ממתינה', phone: '0502222222' }, waiting))
+    await whileFull(() => post('/waitlist', { treatment: '3', date, first_name: 'ממתינה', last_name: 'לוי', phone: '0502222222' }, waiting))
     const cookie = await bookAs('dana@x.com', slots[0]!)
     await post(`/account/${(await apptOf('dana@x.com')).id}/cancel`, {}, cookie)
     expect((await mails(`to_email = 'wait@x.com' AND priority = 1`))).toHaveLength(1)

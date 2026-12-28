@@ -40,7 +40,7 @@ describe('treatment addresses', () => {
     expect(await page('/book/3')).toContain(SECOND)
     expect(await page(`/book/3/details?start=${start}`)).toContain(SECOND)
     const cookie = await signIn('dana@x.com')
-    await post('/book/3/details', { start: String(start), name: 'דנה', phone: '0501234567', email: 'dana@x.com', policy: 'on' }, cookie)
+    await post('/book/3/details', { start: String(start), first_name: 'דנה', last_name: 'לוי', phone: '0501234567', email: 'dana@x.com', policy: 'on' }, cookie)
     const id = (await env.DB.prepare('SELECT id FROM appointments').first<{ id: number }>())!.id
     expect((await getAppointment(env.DB, id))!.address).toBe(SECOND)
     expect((await mails(`to_email = 'dana@x.com' AND priority = 1`))[0]!.body).toContain(`כתובת: ${SECOND}`)

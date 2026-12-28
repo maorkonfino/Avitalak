@@ -32,7 +32,7 @@ async function wait(extra: Record<string, string>, email = 'dana@x.com') {
   return { cookie, res }
 }
 const join = (cookie: string, extra: Record<string, string>) =>
-  post('/waitlist', { treatment: '3', date, name: 'ממתינה', phone: '0502222222', ...extra }, cookie)
+  post('/waitlist', { treatment: '3', date, first_name: 'ממתינה', last_name: 'לוי', phone: '0502222222', ...extra }, cookie)
 
 describe('waiting list', () => {
   it('offers times that are already free instead of adding her', async () => {
@@ -116,7 +116,7 @@ describe('waiting list', () => {
   })
   it('drops the entry once she books a day inside her range', async () => {
     const { cookie } = await wait({ date: addDays(date, -1), dateTo: date })
-    await post('/book/3/details', { start: String(slots[0]), name: 'ממתינה', phone: '0502222222', email: 'dana@x.com', policy: 'on' }, cookie)
+    await post('/book/3/details', { start: String(slots[0]), first_name: 'ממתינה', last_name: 'לוי', phone: '0502222222', email: 'dana@x.com', policy: 'on' }, cookie)
     expect(await entries()).toHaveLength(0)
   })
 })

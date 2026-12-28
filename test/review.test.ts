@@ -55,7 +55,7 @@ describe('sign-in limits', () => {
 
 describe('one client cannot fill the diary', () => {
   const tryBooking = (start: number, cookie: string) =>
-    post('/book/3/details', { start: String(start), name: 'א', phone: '0501234567', policy: 'on' }, cookie)
+    post('/book/3/details', { start: String(start), first_name: 'א', last_name: 'לוי', phone: '0501234567', policy: 'on' }, cookie)
 
   it('holds at most 4 upcoming appointments, even in parallel', async () => {
     const cookie = await signIn('a@x.com')
@@ -96,7 +96,7 @@ describe('waiting list', () => {
     const cookie = await signIn('a@x.com')
     await whileFull(async () => {
       for (let i = 0; i < 8; i++) {
-        await post('/waitlist', { treatment: '3', date: addDays(date, i), name: 'א', phone: '0501234567' }, cookie)
+        await post('/waitlist', { treatment: '3', date: addDays(date, i), first_name: 'א', last_name: 'לוי', phone: '0501234567' }, cookie)
       }
     })
     expect((await env.DB.prepare('SELECT count(*) AS n FROM waitlist').first<{ n: number }>())!.n).toBe(5)
@@ -151,7 +151,7 @@ describe('consent and import', () => {
   it('lets a signed-in client withdraw consent at booking', async () => {
     await upsertClientByEmail(env.DB, { email: 'a@x.com', name: 'א', phone: '0501234567', optIn: true })
     const cookie = await signIn('a@x.com')
-    await post('/book/3/details', { start: String(slots[0]), name: 'א', phone: '0501234567', policy: 'on' }, cookie)
+    await post('/book/3/details', { start: String(slots[0]), first_name: 'א', last_name: 'לוי', phone: '0501234567', policy: 'on' }, cookie)
     expect((await getClientByEmail(env.DB, 'a@x.com'))!.marketing_opt_in).toBe(0)
   })
   it('keeps the last name from a Hebrew export', () => {

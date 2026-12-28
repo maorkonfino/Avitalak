@@ -4,7 +4,7 @@ import { requireUser } from '../auth/guard'
 import { endSession, startSession } from '../auth/session'
 import { takenInCalendar } from '../calendar/google'
 import { canClientChange, forClient, getAppointment, isVisit, move, setStatus, type Appointment } from '../db/appointments'
-import { getClientByEmail, normalizeEmail } from '../db/clients'
+import { getClientByEmail, normalizeEmail, upsertClientByEmail } from '../db/clients'
 import { isOpen, openSlots } from '../db/open'
 import { getSettings } from '../db/schedule'
 import { getTreatment, listTreatments } from '../db/treatments'
@@ -16,6 +16,7 @@ import { clientIp, localPath, readForm, validEmail } from './forms'
 import { Layout } from './layout'
 import { shortDate } from '../admin/layout'
 import { CodeForm, SlotPicker } from './parts'
+import { fullName, isComplete, profileError, profileOf, ProfileFields, readProfile, type Profile } from './profile'
 
 export const account = new Hono<App>()
 
@@ -71,6 +72,44 @@ account.post('/login/confirm', async (c) => {
     )
   }
   await startSession(c, email)
+  return c.redirect(isComplete(await getClientByEmail(c.env.DB, email)) ? next : `/signup?next=${encodeURIComponent(next)}`)
+})
+
+function SignupPage({ user, next, typed, error }: { user: App['Variables']['user']; next: string; typed?: Partial<Profile>; error?: string }) {
+  return (
+    <Layout title="הרשמה" user={user}>
+      <section class="panel">
+        <h1>עוד כמה פרטים</h1>
+        <p>כדי לקבוע תור צריך שם ומספר טלפון.</p>
+        {error && <p class="error" role="alert">{error}</p>}
+        <form method="post" action="/signup">
+          <input type="hidden" name="next" value={next} />
+          <ProfileFields values={typed} />
+          <label>דוא"ל<input type="email" value={user!.email} readonly /></label>
+          <button>שמירה</button>
+        </form>
+      </section>
+    </Layout>
+  )
+}
+
+account.get('/signup', requireUser, async (c) => {
+  const user = c.get('user')!
+  const next = localPath(c.req.query('next') ?? '')
+  const client = await getClientByEmail(c.env.DB, user.email)
+  // She signs in to manage, not to book.
+  if (user.isAdmin || isComplete(client)) return c.redirect(next)
+  return c.html(<SignupPage user={user} next={next} typed={profileOf(client)} />)
+})
+
+account.post('/signup', requireUser, async (c) => {
+  const f = await readForm(c)
+  const user = c.get('user')!
+  const next = localPath(f('next'))
+  const profile = readProfile(f)
+  const error = profileError(profile)
+  if (error) return c.html(<SignupPage user={user} next={next} typed={profile} error={error} />, 400)
+  await upsertClientByEmail(c.env.DB, { email: user.email, name: fullName(profile), phone: profile.phone })
   return c.redirect(next)
 })
 
