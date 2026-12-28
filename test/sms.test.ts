@@ -127,6 +127,22 @@ describe('SMS', () => {
     expect(await (await get('/admin/messages', owner)).text()).toContain('bad number')
   })
 
+  it('goes only the way she chose, and both ways unless she chose', async () => {
+    await env.DB.exec("INSERT INTO clients (id, name, phone, email, unsub_token, created_at) VALUES (1,'דנה','0501111111','d@x.com','t1',1)")
+    const emails = async () => (await env.DB.prepare("SELECT count(*) AS n FROM outbox WHERE priority = 1").first<{ n: number }>())!.n
+    const form = await (await get('/admin/messages', owner)).text()
+    expect(form).toMatch(/name="via" value="both" checked/)
+    await post('/admin/messages', { to: 'picked', client: '1', subject: 'א', body: 'בשניהם' }, owner)
+    expect([await emails(), (await rows()).length]).toEqual([1, 1])
+    await post('/admin/messages', { to: 'picked', client: '1', subject: 'ב', body: 'במייל', via: 'email' }, owner)
+    expect([await emails(), (await rows()).length]).toEqual([2, 1])
+    // An SMS has no subject, so none is needed.
+    await post('/admin/messages', { to: 'picked', client: '1', subject: '', body: 'ב-SMS', via: 'sms' }, owner)
+    expect([await emails(), (await rows()).length]).toEqual([2, 2])
+    const long = await post('/admin/messages', { to: 'picked', client: '1', body: 'א'.repeat(1100), via: 'sms' }, owner)
+    expect(long.status).toBe(400)
+  })
+
   it('asks separately for SMS promotions while booking', async () => {
     const { start } = await book('')
     expect(await (await get(`/book/3/details?start=${start + 7 * 86_400_000}`)).text()).toContain('name="smsOptin"')

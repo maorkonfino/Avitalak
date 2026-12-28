@@ -42,14 +42,48 @@ export async function queueSms(env: Env, messages: Sms[]): Promise<number> {
 }
 
 /** Asks TextMe to send one message. A status of 0 means it was accepted. */
-export async function sendSms(env: Env, phone: string, message: string): Promise<{ status: number; message: string }> {
+export function sendSms(env: Env, phone: string, message: string): Promise<{ status: number; message: string; shipment_id?: string }> {
+  return ask(env, 'sms', { source: SMS_SENDER, destinations: { phone }, message })
+}
+
+/** One request to TextMe: the kind of request is the name of the outer element. */
+async function ask<T>(env: Env, kind: string, fields: object): Promise<T> {
   const res = await fetch(URL, {
     method: 'POST',
     headers: { authorization: `Bearer ${env.TEXTME_TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ sms: { user: { username: env.TEXTME_USERNAME }, source: SMS_SENDER, destinations: { phone }, message } }),
+    body: JSON.stringify({ [kind]: { user: { username: env.TEXTME_USERNAME }, ...fields } }),
     signal: AbortSignal.timeout(10_000),
   })
   return res.json()
+}
+
+type Answer = { status: number; message?: string }
+export type Delivery = { shipment_id: string; status: string; message_he?: string }
+
+const stamp = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+const textmeTime = (ms: number) => stamp.format(ms).replace(',', '')
+
+/** The credit left and the last week's delivery reports. What could not be read is left out, with the reason. */
+export async function smsReport(env: Env, now: number) {
+  const read = <T extends object>(kind: string, fields: object) =>
+    ask<Answer & T>(env, kind, fields).catch((e) => ({ status: -1, message: String(e) }) as Answer & T)
+  const [credit, reports] = await Promise.all([
+    read<{ balance: string }>('balance', {}),
+    // TextMe allows at most a week in one request.
+    read<{ transactions: Delivery[] }>('dlrByDate', {
+      transactions: { external_id: 'null' },
+      from: textmeTime(now - 7 * 86_400_000 + 3_600_000),
+      to: textmeTime(now),
+    }),
+  ])
+  const failed = [credit, reports].find((a) => a.status !== 0)
+  return {
+    balance: credit.status === 0 ? credit.balance : undefined,
+    deliveries: new Map((reports.status === 0 ? (reports.transactions ?? []) : []).map((t) => [String(t.shipment_id), t])),
+    error: failed && `${failed.status}: ${failed.message}`,
+  }
 }
 
 const remember = (db: D1Database, error: string) =>
@@ -75,12 +109,13 @@ export async function flushSms(env: Env, now: number): Promise<number> {
     .bind(now, PER_RUN, DAILY_LIMIT, now - (now % 86_400_000))
     .all<{ id: number; phone: string; body: string }>()
 
-  const sent: number[] = []
+  const sent: { id: number; shipment: string | null }[] = []
   for (const [i, row] of results.entries()) {
     // Without an answer it may or may not have left, so it is never tried again: two are worse than none.
     const answer = await sendSms(env, row.phone, row.body).catch((e) => ({ status: -1, message: String(e) }))
     if (answer.status === 0) {
-      sent.push(row.id)
+      const shipment = 'shipment_id' in answer && answer.shipment_id
+      sent.push({ id: row.id, shipment: shipment ? String(shipment) : null })
       continue
     }
     const error = `${answer.status}: ${answer.message}`
@@ -95,7 +130,9 @@ export async function flushSms(env: Env, now: number): Promise<number> {
   }
   if (sent.length) {
     await env.DB.batch([
-      env.DB.prepare("UPDATE sms SET status = 'sent', sent_ms = ?2, error = NULL WHERE id IN (SELECT value FROM json_each(?1))")
+      env.DB.prepare(`UPDATE sms SET status = 'sent', sent_ms = ?2, error = NULL,
+         shipment_id = (SELECT value ->> 'shipment' FROM json_each(?1) WHERE value ->> 'id' = sms.id)
+         WHERE id IN (SELECT value ->> 'id' FROM json_each(?1))`)
         .bind(JSON.stringify(sent), now),
       env.DB.prepare("DELETE FROM settings WHERE key = 'smsError'"),
     ])

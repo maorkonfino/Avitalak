@@ -39,5 +39,9 @@ if ($('find')) {
   // Enter in the search box must not send the message.
   $('find').addEventListener('keydown', (event) => event.key === 'Enter' && event.preventDefault())
   document.querySelector('.compose').addEventListener('input', preview)
+  // An SMS has no subject, so none is asked for when that is all that is sent.
+  for (const way of document.querySelectorAll('input[name=via]')) {
+    way.addEventListener('change', () => ($('subject').required = way.value !== 'sms'))
+  }
   preview()
 }

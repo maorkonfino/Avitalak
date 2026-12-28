@@ -4,7 +4,8 @@ import type { App, Env } from '../env'
 import { sendSoon } from '../mail/jobs'
 import { DEFAULT_TEMPLATES, getTemplate, type TemplateKey } from '../mail/templates'
 import { readForm } from '../pages/forms'
-import { queueSms, SMS_MAX_LENGTH, smsConfigured } from '../mail/sms'
+import { queueSms, SMS_MAX_LENGTH, smsConfigured, smsReport, type Delivery } from '../mail/sms'
+import { formatHe } from '../lib/time'
 import { AdminLayout } from './layout'
 
 export const messageAdmin = new Hono<App>()
@@ -21,7 +22,8 @@ const STARTERS = [
 ]
 
 type Recipient = { id: number; name: string; unsubscribed: number }
-type Draft = { to: string; picked: number[]; greet: boolean; subject: string; body: string }
+type Draft = { to: string; picked: number[]; greet: boolean; subject: string; body: string; via: 'both' | 'email' | 'sms' }
+const VIA = { both: 'מייל ו-SMS', email: 'מייל בלבד', sms: 'SMS בלבד' } as const
 
 /** Buttons that put a word where the cursor is, so nothing has to be typed by hand. */
 const Insert = ({ words }: { words: string[] }) => (
@@ -86,7 +88,12 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
               <button type="button" class="chip" data-subject={s.subject} data-body={s.body.replace('LINK', c.env.SITE_URL)}>{s.label}</button>
             ))}
           </div>
-          <label>נושא<input name="subject" id="subject" value={draft.subject} required maxlength={150} /></label>
+          {sms && (
+            <div role="radiogroup" aria-label="איך לשלוח">
+              {Object.entries(VIA).map(([value, label]) => <label class="choice"><input type="radio" name="via" value={value} checked={draft.via === value} />{label}</label>)}
+            </div>
+          )}
+          <label>נושא<input name="subject" id="subject" value={draft.subject} required={!sms || draft.via !== 'sms'} maxlength={150} /></label>
           <label class="check"><input type="checkbox" name="greet" id="greet" checked={draft.greet} />לפתוח ב"היי" ושם הלקוחה</label>
           <label>ההודעה<textarea name="body" id="body" required maxlength={4000}>{draft.body}</textarea></label>
           <Insert words={['שם']} />
@@ -112,7 +119,8 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
           <ul class="list">{unsent.map((m) => <li><bdi dir="ltr">{m.phone}</bdi><div class="muted" dir="ltr">{m.error}</div></li>)}</ul>
         </section>
       )}
-      {sms && <p class="muted">כל הודעה נשלחת גם ב-SMS ממספר הטלפון שלך, באותו נוסח (בלי הנושא). הודעה ארוכה מ-1,000 תווים נשלחת במייל בלבד.</p>}
+      {sms && <p><a class="button ghost" href="/admin/messages/sms">SMS: מה נשלח וכמה נשאר</a></p>}
+      {sms && <p class="muted">ההודעות האוטומטיות נשלחות במייל וגם ב-SMS ממספר הטלפון שלך. ב-SMS אין נושא, והוא מוגבל לכ-1,000 תווים.</p>}
       <section>
         <h2>ההודעות האוטומטיות</h2>
         <p class="muted">נשלחות לבד. המילים בסוגריים, כמו {'{שם}'}, מתחלפות בפרטים של כל תור.</p>
@@ -131,8 +139,58 @@ async function page(c: Context<App>, draft: Draft, error?: string, status: 200 |
   )
 }
 
-const blank: Draft = { to: 'all', picked: [], greet: true, subject: '', body: '' }
+const blank: Draft = { to: 'all', picked: [], greet: true, subject: '', body: '', via: 'both' }
 const back = (notice: string) => `/admin/messages?notice=${encodeURIComponent(notice)}`
+
+type SmsRow = { phone: string; body: string; status: string; error: string | null; shipment_id: string | null; at: number; name: string | null }
+
+const WAITING: Record<string, string> = { queued: 'ממתינה לשליחה', sending: 'בשליחה', failed: 'לא נשלחה' }
+/** TextMe's delivery codes: 0 and 102 arrived; -1 and 2 left with no confirmation yet. */
+function arrival(row: SmsRow, report?: Delivery) {
+  if (row.status !== 'sent') return WAITING[row.status]
+  if (!report || ['-1', '2'].includes(String(report.status))) return 'נשלחה'
+  return ['0', '102'].includes(String(report.status)) ? 'הגיע ליעד' : (report.message_he ?? 'לא הגיעה')
+}
+
+messageAdmin.get('/admin/messages/sms', async (c) => {
+  if (!smsConfigured(c.env)) return c.notFound()
+  const [report, { results }] = await Promise.all([
+    smsReport(c.env, Date.now()),
+    c.env.DB.prepare(
+      // Numbers are typed with spaces and dashes; what was sent has neither.
+      `WITH c AS MATERIALIZED (SELECT replace(replace(replace(replace(phone, '-', ''), ' ', ''), '+972', '0'), '.', '') AS phone, name FROM clients)
+       SELECT s.phone, s.body, s.status, s.error, s.shipment_id, coalesce(s.sent_ms, s.created_ms) AS at,
+         (SELECT name FROM c WHERE c.phone = s.phone LIMIT 1) AS name
+       FROM sms s ORDER BY s.id DESC LIMIT 100`,
+    ).all<SmsRow>(),
+  ])
+
+  return c.html(
+    <AdminLayout title="הודעות" user={c.get('user')} bare>
+      <h1>הודעות SMS</h1>
+      {report.balance !== undefined && (
+        <>
+          <p class="total">{report.balance}</p>
+          <p class="center">הודעות SMS נשארו בחשבון TextMe</p>
+        </>
+      )}
+      {report.error && <p class="error" role="alert">לא הצלחנו לקרוא מ-TextMe: <bdi dir="ltr">{report.error}</bdi></p>}
+      {results.length === 0 && <p class="muted">עוד לא נשלחו הודעות.</p>}
+      <ul class="list">
+        {results.map((row) => (
+          <li>
+            <strong>{row.name ?? <bdi>{row.phone}</bdi>}</strong> · {arrival(row, report.deliveries.get(row.shipment_id ?? ''))}
+            <div class="muted">{formatHe(row.at)}{row.name && <> · <bdi>{row.phone}</bdi></>}</div>
+            {row.status !== 'sent' && row.error && <div class="muted" dir="ltr">{row.error}</div>}
+            <details><summary>תוכן ההודעה</summary><p class="pre">{row.body}</p></details>
+          </li>
+        ))}
+      </ul>
+      <p class="muted">ההודעות מ-30 הימים האחרונים. אישור הגעה מ-TextMe מוצג לשבוע האחרון.</p>
+      <p class="center"><a href="/admin/messages">חזרה להודעות</a></p>
+    </AdminLayout>,
+  )
+})
 
 messageAdmin.get('/admin/messages', (c) => {
   const client = Number(c.req.query('client'))
@@ -167,8 +225,10 @@ messageAdmin.post('/admin/messages', async (c) => {
     greet: text('greet') === 'on',
     subject: text('subject').slice(0, 150),
     body: text('body').replace(/\r\n/g, '\n').slice(0, 4000),
+    // Without SMS there is no choice to make.
+    via: !smsConfigured(c.env) ? 'email' : text('via') === 'email' || text('via') === 'sms' ? (text('via') as 'email' | 'sms') : 'both',
   }
-  if (!draft.subject || !draft.body) return page(c, draft, 'חסרים נושא או תוכן.', 400)
+  if ((!draft.subject && draft.via !== 'sms') || !draft.body) return page(c, draft, 'חסרים נושא או תוכן.', 400)
   if (draft.to === 'picked' && !draft.picked.length) return page(c, draft, 'לא נבחרה אף לקוחה.', 400)
 
   // A message to several people carries a way out of the list; a note to one person does not.
@@ -185,10 +245,11 @@ messageAdmin.post('/admin/messages', async (c) => {
      FROM clients WHERE ${who} AND email IS NOT NULL ORDER BY id`,
   )
   const values = [subject, body, c.env.SITE_URL, Date.now(), bulk ? 2 : 1]
-  const { meta } = await statement.bind(...values, ...(draft.to === 'all' ? [] : [JSON.stringify(draft.picked)])).run()
-  const texts = await textMany(c.env, draft, bulk)
+  const emailed = draft.via === 'sms' ? 0 : (await statement.bind(...values, ...(draft.to === 'all' ? [] : [JSON.stringify(draft.picked)])).run()).meta.changes
+  const texts = draft.via === 'email' ? { queued: 0, tooLong: false } : await textMany(c.env, draft, bulk)
+  if (draft.via === 'sms' && texts.tooLong) return page(c, draft, 'ההודעה ארוכה מדי ל-SMS. קצרי אותה או שלחי במייל.', 400)
   sendSoon(c)
-  const done = meta.changes || texts.queued ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אף אחת לא אישרה לקבל הודעות, או שאין דוא״ל.'
+  const done = emailed || texts.queued ? 'ההודעה בתור לשליחה.' : 'אין למי לשלוח: אף אחת לא אישרה לקבל הודעות, או שחסרים פרטי קשר.'
   return c.redirect(back(texts.tooLong ? `${done} היא ארוכה מדי ל-SMS ולכן לא תישלח כך.` : done))
 })
 
