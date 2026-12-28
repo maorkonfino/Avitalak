@@ -122,6 +122,9 @@ publicPages.get('/courses', async (c) => {
   )
 })
 
+// One fixed address for link previews, whichever picture is the main one now.
+publicPages.get('/share-image', async (c) => c.redirect((await photos(c.env.DB)).src('hero') || '/app-512.png'))
+
 publicPages.get('/about', async (c) =>
   c.html(
     <Layout title="עלי" user={c.get('user')}>

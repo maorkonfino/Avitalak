@@ -13,6 +13,12 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <meta name="description" content="אביטל אברמוב קונפינו: גבות, ריסים, ציפורניים, קורסים והשתלמויות. קביעת תור אונליין." />
           <title>{`${title} | Avital`}</title>
+          {/* What WhatsApp and Facebook show for a shared link. The picture's address must be complete. */}
+          <meta property="og:type" content="website" />
+          <meta property="og:locale" content="he_IL" />
+          <meta property="og:title" content="אביטל אברמוב קונפינו · גבות, ריסים וציפורניים" />
+          <meta property="og:description" content="טיפוח במראה טבעי. קביעת תור אונליין." />
+          <meta property="og:image" content="https://avitalak.co.il/share-image" />
           <link rel="icon" href="/icon.png" />
           <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
           {/* Management saves as an app of its own, opening on the calendar. */}
