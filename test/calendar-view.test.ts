@@ -93,6 +93,7 @@ describe('dragging on the calendar', () => {
     expect(html).toContain('src="/drag.js"')
     expect(html).toContain('data-date="2027-01-11"')
     expect(html).toContain('data-first="480"')
+    expect(html).toContain('data-label="יום שני 11.01"')
     expect(html).toContain('data-move="901"')
     expect(html).not.toContain('data-move="902"')
   })

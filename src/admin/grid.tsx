@@ -20,6 +20,9 @@ export type GridData = {
 
 const STEP = 30
 
+/** "יום רביעי", for what is said about a drag; the column heads have room for a letter only. */
+const fullDay = new Intl.DateTimeFormat('he-IL', { timeZone: 'UTC', weekday: 'long' })
+
 /** Minutes of `date` covered by the span, cut at midnight; null if it does not touch the day. */
 function within(span: Span, date: string): Interval | null {
   const from = toLocal(span.start_ms)
@@ -74,7 +77,7 @@ export function Grid({ days, appointments, google, weekly, overrides }: GridData
         return (
           <section class={c.today ? 'cal-day today' : 'cal-day'}>
             <h2 class="cal-head">{c.href ? <a href={c.href}>{head}</a> : <div>{head}</div>}</h2>
-            <div class="cal-body" style={`height:${last - first}px`} data-date={c.date} data-label={`${c.weekday} ${c.date.slice(8)}.${c.date.slice(5, 7)}`}>
+            <div class="cal-body" style={`height:${last - first}px`} data-date={c.date} data-label={`${fullDay.format(new Date(`${c.date}T00:00:00Z`))} ${c.date.slice(8)}.${c.date.slice(5, 7)}`}>
               {c.open.map((i) => <div class="cal-open" style={at(i)} />)}
               {steps.map((m) => (
                 <a class="cal-slot" style={at({ start: m, end: m + STEP })} href={`/admin/appointments/new?date=${c.date}&time=${encodeURIComponent(toClock(m))}`}>
