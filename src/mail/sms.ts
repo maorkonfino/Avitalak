@@ -65,24 +65,26 @@ const stamp = new Intl.DateTimeFormat('en-GB', {
 })
 const textmeTime = (ms: number) => stamp.format(ms).replace(',', '')
 
-/** The credit left and the last week's delivery reports. What could not be read is left out, with the reason. */
-export async function smsReport(env: Env, now: number) {
-  const read = <T extends object>(kind: string, fields: object) =>
-    ask<Answer & T>(env, kind, fields).catch((e) => ({ status: -1, message: String(e) }) as Answer & T)
-  const [credit, reports] = await Promise.all([
-    read<{ balance: string }>('balance', {}),
-    // TextMe allows at most a week in one request.
-    read<{ transactions: Delivery[] }>('dlrByDate', {
-      transactions: { external_id: 'null' },
-      from: textmeTime(now - 7 * 86_400_000 + 3_600_000),
-      to: textmeTime(now),
-    }),
-  ])
-  const failed = [credit, reports].find((a) => a.status !== 0)
+/** Reads something from TextMe; a failure comes back as a status and reason, like its own. */
+const read = <T extends object>(env: Env, kind: string, fields: object) =>
+  ask<Answer & T>(env, kind, fields).catch((e) => ({ status: -1, message: String(e) }) as Answer & T)
+const reason = (a: Answer) => (a.status === 0 ? undefined : `${a.status}: ${a.message}`)
+
+export async function smsBalance(env: Env) {
+  const answer = await read<{ balance: string }>(env, 'balance', {})
+  return { balance: answer.status === 0 ? answer.balance : undefined, error: reason(answer) }
+}
+
+/** The last week's delivery reports, by shipment. TextMe allows at most a week in one request. */
+export async function smsDeliveries(env: Env, now: number) {
+  const answer = await read<{ transactions: Delivery[] }>(env, 'dlrByDate', {
+    transactions: { external_id: 'null' },
+    from: textmeTime(now - 7 * 86_400_000 + 3_600_000),
+    to: textmeTime(now),
+  })
   return {
-    balance: credit.status === 0 ? credit.balance : undefined,
-    deliveries: new Map((reports.status === 0 ? (reports.transactions ?? []) : []).map((t) => [String(t.shipment_id), t])),
-    error: failed && `${failed.status}: ${failed.message}`,
+    deliveries: new Map((answer.status === 0 ? (answer.transactions ?? []) : []).map((t) => [String(t.shipment_id), t])),
+    error: reason(answer),
   }
 }
 

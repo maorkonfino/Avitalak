@@ -124,7 +124,7 @@ describe('SMS', () => {
     await queueSms(env, [{ phone: '0501111111', body: 'קצר' }])
     answer = { status: 9, message: 'bad number' }
     await flushSms(env, Date.now())
-    expect(await (await get('/admin/messages', owner)).text()).toContain('bad number')
+    expect(await (await get('/admin/messages/sms', owner)).text()).toContain('bad number')
   })
 
   it('goes only the way she chose, and both ways unless she chose', async () => {

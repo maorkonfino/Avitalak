@@ -28,20 +28,50 @@ beforeEach(async () => {
   owner = await signIn('owner@example.com')
 })
 
-const report = async () => (await get('/admin/messages', owner)).text()
+const report = async () => (await get('/admin/messages/sms', owner)).text()
+const main = async () => (await get('/admin/messages', owner)).text()
 
-describe('the SMS page', () => {
-  it('shows the credit left, and each message with who got it and whether it arrived', async () => {
+describe('SMS on the messages page', () => {
+  it('shows only the credit left and a way to the sent messages', async () => {
+    await queueSms(env, [{ phone: '0501111111', body: 'תוכן-ייחודי' }])
+    const html = await main()
+    expect(html).toContain('1487')
+    expect(html).toContain('href="/admin/messages/sms"')
+    expect(html).not.toContain('תוכן-ייחודי')
+    expect(html).not.toContain('ימים האחרונים')
+    expect(asked.map((b) => Object.keys(b)[0])).toEqual(['balance'])
+  })
+
+  it('has nothing about SMS until it is set up', async () => {
+    Object.assign(env, { TEXTME_TOKEN: '' })
+    expect(await main()).not.toContain('/admin/messages/sms')
+    expect((await get('/admin/messages/sms', owner)).status).toBe(404)
+    expect(asked).toEqual([])
+  })
+})
+
+describe('the page of sent SMS', () => {
+  it('lists each message with who got it and whether it arrived', async () => {
     await createClient(env.DB, { name: 'נועה כהן', phone: '050-111-1111' })
     await queueSms(env, [{ phone: '0501111111', body: 'ראשונה' }, { phone: '0502222222', body: 'שנייה' }, { phone: '0503333333', body: 'שלישית' }])
     await flushSms(env, Date.now())
     const html = await report()
-    expect(html).toContain('1487')
     expect(html).toMatch(/נועה כהן.*?הגיע ליעד.*?ראשונה/s)
     expect(html).toMatch(/0502222222.*?המכשיר כבוי.*?שנייה/s)
     expect(html).toMatch(/0503333333.*?נשלחה.*?שלישית/s)
     const { dlrByDate } = asked.find((b) => b.dlrByDate)
     expect(dlrByDate.from).toMatch(/^\d\d\/\d\d\/\d\d \d\d:\d\d$/)
+  })
+
+  it('shows fifty at a time', async () => {
+    await queueSms(env, Array.from({ length: 60 }, (_, i) => ({ phone: '0501111111', body: `מספר ${i}.` })))
+    const first = await report()
+    expect(first).toContain('מספר 59.')
+    expect(first).not.toContain('מספר 9.')
+    expect(first).toContain('href="/admin/messages/sms?page=2"')
+    const second = await (await get('/admin/messages/sms?page=2', owner)).text()
+    expect(second).toContain('מספר 9.')
+    expect(second).not.toContain('page=3')
   })
 
   it('still lists the messages when TextMe cannot be read', async () => {
@@ -50,15 +80,5 @@ describe('the SMS page', () => {
     const html = await report()
     expect(html).toContain('bad token')
     expect(html).toContain('ממתינה')
-  })
-
-  it('is part of the messages page only when SMS is set up, without the email counter', async () => {
-    const page = await report()
-    expect(page).toContain('הודעות SMS')
-    expect(page).not.toContain('נשלחו היום')
-    Object.assign(env, { TEXTME_TOKEN: '' })
-    asked.length = 0
-    expect(await report()).not.toContain('הודעות SMS')
-    expect(asked).toEqual([])
   })
 })
