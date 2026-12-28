@@ -32,17 +32,18 @@ clientAdmin.get('/admin/clients', async (c) => {
   return c.html(
     <AdminLayout title="לקוחות" user={c.get('user')} notice={c.req.query('notice')}>
       <form method="get" action="/admin/clients" class="search">
-        <input type="search" name="q" value={q} placeholder="שם, טלפון או דוא&quot;ל" aria-label="חיפוש" />
-        <button class="ghost">חיפוש</button>
+        <input type="search" name="q" value={q} placeholder="שם, טלפון או דוא&quot;ל" aria-label="חיפוש" autocomplete="off" />
       </form>
       <div class="split">
         <a class="button" href="/admin/clients/new">+ לקוחה חדשה</a>
-        <a class="button ghost" href="/admin/clients/import">ייבוא מ-Wix</a>
       </div>
+      {/* search.js swaps this for the answer to what is typed. */}
+      <div id="results">
       <ul class="list">
         {results.map((x) => (
           <li>
-            <a href={`/admin/clients/${x.id}`}><strong>{x.name}</strong></a> · <bdi>{x.phone || x.email}</bdi>
+            <a href={`/admin/clients/${x.id}`}><strong>{x.name}</strong></a>{x.phone && <> · <bdi>{x.phone}</bdi></>}
+            {x.email && <div class="email"><bdi>{x.email}</bdi></div>}
             <div class="muted">
               {x.last_ms ? `ביקור אחרון ${day(x.last_ms)}` : 'עוד לא ביקרה'}
               {x.next_ms && ` · התור הבא ${day(x.next_ms)}`}
@@ -51,6 +52,9 @@ clientAdmin.get('/admin/clients', async (c) => {
         ))}
       </ul>
       {results.length === 200 && <p class="muted">מוצגות 200 הראשונות. חפשי כדי לצמצם.</p>}
+      {results.length === 0 && <p class="muted">לא נמצאו לקוחות.</p>}
+      </div>
+      <script src="/search.js" defer />
     </AdminLayout>,
   )
 })
@@ -155,6 +159,8 @@ async function detail(c: Context<App>, error?: string, status: 200 | 400 = 200) 
             {visits[0] && ` · אחרון ${day(visits[0].start_ms)}`}
           </p>
           {next && <p><strong>התור הבא:</strong> {formatHe(next.start_ms)} · {next.treatment_name}</p>}
+          {client.phone && <p><bdi>{client.phone}</bdi></p>}
+          {client.email && <p class="email"><bdi>{client.email}</bdi></p>}
           {client.notes && <p class="pre">{client.notes}</p>}
         </div>
         <div class="split">

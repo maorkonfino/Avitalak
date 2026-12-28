@@ -96,3 +96,20 @@ describe("the client's own page", () => {
     expect(html).not.toContain('SECRET')
   })
 })
+
+describe('the client list and card', () => {
+  it('searches as she types, with no buttons for searching or importing, and shows the email', async () => {
+    const { id } = await createClient(env.DB, { name: 'שירה גל', phone: '0503334444', email: 'shira.gal@x.com' })
+    const owner = await signIn('owner@example.com')
+    const list = await (await get('/admin/clients', owner)).text()
+    expect(list).toContain('src="/search.js"')
+    expect(list).toContain('id="results"')
+    expect(list).not.toContain('>חיפוש</button>')
+    expect(list).not.toContain('/admin/clients/import')
+    expect(list).toContain('shira.gal@x.com')
+    expect(list).toContain('0503334444')
+    const card = await (await get(`/admin/clients/${id}`, owner)).text()
+    expect(card).toContain('<bdi>shira.gal@x.com</bdi>')
+    expect(card).toContain('<bdi>0503334444</bdi>')
+  })
+})
