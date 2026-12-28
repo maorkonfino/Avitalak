@@ -3,8 +3,9 @@ import type { Interval, Override } from '../db/schedule'
 import { toClock, toLocal } from '../lib/time'
 
 /*
- * The calendar as columns of days, one pixel a minute, with no script:
+ * The calendar as columns of days, one pixel a minute, which works with no script:
  * every half hour is a link to a new appointment, and whatever is booked lies over it.
+ * drag.js adds moving a booked one by dragging it, using the data attributes.
  */
 
 type Span = { start_ms: number; end_ms: number }
@@ -58,7 +59,7 @@ export function Grid({ days, appointments, google, weekly, overrides }: GridData
   const now = toLocal(Date.now())
 
   return (
-    <div class={days.length > 1 ? 'cal cal-week' : 'cal'}>
+    <div class={days.length > 1 ? 'cal cal-week' : 'cal'} data-first={String(first)}>
       <div class="cal-hours" aria-hidden="true">
         <div class="cal-head" />
         {steps.filter((m) => m % 60 === 0).map((m) => <div class="cal-hour">{toClock(m)}</div>)}
@@ -73,7 +74,7 @@ export function Grid({ days, appointments, google, weekly, overrides }: GridData
         return (
           <section class={c.today ? 'cal-day today' : 'cal-day'}>
             <h2 class="cal-head">{c.href ? <a href={c.href}>{head}</a> : <div>{head}</div>}</h2>
-            <div class="cal-body" style={`height:${last - first}px`}>
+            <div class="cal-body" style={`height:${last - first}px`} data-date={c.date} data-label={`${c.weekday} ${c.date.slice(8)}.${c.date.slice(5, 7)}`}>
               {c.open.map((i) => <div class="cal-open" style={at(i)} />)}
               {steps.map((m) => (
                 <a class="cal-slot" style={at({ start: m, end: m + STEP })} href={`/admin/appointments/new?date=${c.date}&time=${encodeURIComponent(toClock(m))}`}>
@@ -82,7 +83,8 @@ export function Grid({ days, appointments, google, weekly, overrides }: GridData
               ))}
               {c.busy.map((i) => <div class="cal-item cal-busy" style={at(i)}>תפוס</div>)}
               {c.booked.map((i) => (
-                <a class={`cal-item cal-appt ${i.item.status}${i.item.confirmed_start === i.item.start_ms ? ' confirmed' : ''}`} style={at(i)} href={`/admin/appointments/${i.item.id}`}>
+                <a class={`cal-item cal-appt ${i.item.status}${i.item.confirmed_start === i.item.start_ms ? ' confirmed' : ''}`} style={at(i)} href={`/admin/appointments/${i.item.id}`}
+                  draggable="false" data-move={i.item.status === 'booked' ? String(i.item.id) : undefined} data-name={i.item.client_name}>
                   <strong>{i.item.confirmed_start === i.item.start_ms && '✓ '}{i.item.client_name}</strong>
                   <span>{toClock(i.start)} · {i.item.treatment_name}</span>
                 </a>

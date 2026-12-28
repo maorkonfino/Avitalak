@@ -80,6 +80,7 @@ calendar.get('/admin', async (c) => {
         weekly={weekly}
         overrides={overrides}
       />
+      <script src="/drag.js" defer />
       {cancelled.length > 0 && (
         <details class="cal-cancelled">
           <summary>תורים שבוטלו ({cancelled.length})</summary>

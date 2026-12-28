@@ -75,3 +75,25 @@ describe('management calendar', () => {
     expect(html).toContain('href="/">לאתר</a>')
   })
 })
+
+describe('dragging on the calendar', () => {
+  it('gives the script what it needs to move a booked appointment, and only a booked one', async () => {
+    const { env } = await import('cloudflare:test')
+    const { get, signIn } = await import('./helpers')
+    const owner = await signIn('owner@example.com')
+    await env.DB.exec('DELETE FROM appointments')
+    await env.DB.exec("INSERT OR IGNORE INTO clients (id, name, phone, created_at) VALUES (77,'גרירה','0501234567',1)")
+    const start = Date.UTC(2027, 0, 11, 7, 0) // 09:00 in Israel
+    const insert = (id: number, status: string, at: number) =>
+      env.DB.prepare(`INSERT INTO appointments (id, client_id, treatment_id, treatment_name, price_ils, address, start_ms, end_ms, status, created_at, updated_at)
+        VALUES (?, 77, 3, 'טיפול', 100, 'כתובת', ?, ?, ?, 0, 0)`).bind(id, at, at + 1_800_000, status).run()
+    await insert(901, 'booked', start)
+    await insert(902, 'done', start + 3_600_000)
+    const html = await (await get('/admin?date=2027-01-11', owner)).text()
+    expect(html).toContain('src="/drag.js"')
+    expect(html).toContain('data-date="2027-01-11"')
+    expect(html).toContain('data-first="480"')
+    expect(html).toContain('data-move="901"')
+    expect(html).not.toContain('data-move="902"')
+  })
+})
