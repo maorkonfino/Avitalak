@@ -1,4 +1,4 @@
-import { calendarName, type AppointmentWithClient } from '../db/appointments'
+import type { AppointmentWithClient } from '../db/appointments'
 import type { Interval, Override } from '../db/schedule'
 import { toClock, toLocal } from '../lib/time'
 
@@ -12,7 +12,7 @@ type Span = { start_ms: number; end_ms: number }
 
 export type GridData = {
   days: { date: string; weekday: string; number: number; today: boolean; href?: string }[]
-  appointments: (AppointmentWithClient & { needs_follow_up?: number })[]
+  appointments: AppointmentWithClient[]
   google: Span[]
   weekly: Interval[][]
   overrides: Override[]
@@ -88,7 +88,7 @@ export function Grid({ days, appointments, google, weekly, overrides }: GridData
               {c.booked.map((i) => (
                 <a class={`cal-item cal-appt ${i.item.status}${i.item.confirmed_start === i.item.start_ms ? ' confirmed' : ''}`} style={at(i)} href={`/admin/appointments/${i.item.id}`}
                   draggable="false" data-move={i.item.status === 'booked' ? String(i.item.id) : undefined} data-name={i.item.client_name}>
-                  <strong>{i.item.confirmed_start === i.item.start_ms && '✓ '}{calendarName(i.item)}</strong>
+                  <strong>{i.item.confirmed_start === i.item.start_ms && '✓ '}{i.item.client_name}</strong>
                   <span>{toClock(i.start)} · {i.item.treatment_name}</span>
                 </a>
               ))}

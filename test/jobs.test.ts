@@ -1,10 +1,10 @@
 import { env } from 'cloudflare:test'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { book, move, setStatus } from '../src/db/appointments'
 import { createClient, upsertClientByEmail } from '../src/db/clients'
 import { getTreatment } from '../src/db/treatments'
 import { toUtc } from '../src/lib/time'
-import { cleanUp, notify, queueReminders, queueUnapproved } from '../src/mail/jobs'
+import { cleanUp, notify, queueFollowUps, queueReminders, queueUnapproved } from '../src/mail/jobs'
 import { getSettings } from '../src/db/schedule'
 import { mails, wipe } from './helpers'
 
@@ -76,6 +76,38 @@ describe('the evening list of arrivals not approved', () => {
     await env.DB.prepare('UPDATE appointments SET updated_at = ?').bind(today(15)).run()
     await queueUnapproved(env, today(22))
     expect((await list())[0]!.body).toContain('לא נשלחה בקשת אישור')
+  })
+})
+
+describe('the evening list of second sessions to book', () => {
+  const list = async () =>
+    (await env.DB.prepare("SELECT to_email, subject, body FROM outbox WHERE dedupe_key LIKE 'followup:%'").all<{ to_email: string; subject: string; body: string }>()).results
+
+  beforeEach(() => env.DB.exec('UPDATE treatments SET follow_up_id = 2 WHERE id = 3'))
+  afterEach(() => env.DB.exec('UPDATE treatments SET follow_up_id = NULL'))
+
+  it('goes to her from 22:00, once a day, until the second is booked', async () => {
+    await add(today(9))
+    await queueFollowUps(env, today(21, 55))
+    expect(await list()).toEqual([])
+    await queueFollowUps(env, today(22))
+    await queueFollowUps(env, today(22, 5))
+    const [mail, ...more] = await list()
+    expect(more).toEqual([])
+    expect(mail!.to_email).toBe('avital546@gmail.com')
+    expect(mail!.body).toContain('A · 0501111111')
+    expect(mail!.body).toContain('10.01.2027')
+    await queueFollowUps(env, tomorrow(22))
+    expect(await list()).toHaveLength(2)
+    await book(env.DB, { clientId, treatment: (await getTreatment(env.DB, 2))!, startMs: toUtc('2027-02-14', 600), gapMin: 0 })
+    await queueFollowUps(env, toUtc('2027-01-12', 22 * 60))
+    expect(await list()).toHaveLength(2)
+  })
+
+  it('waits until the first has happened', async () => {
+    await add(tomorrow(8))
+    await queueFollowUps(env, today(22))
+    expect(await list()).toEqual([])
   })
 })
 

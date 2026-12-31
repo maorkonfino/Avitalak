@@ -4,7 +4,7 @@ import { sameOrigin, withUser } from './auth/guard'
 import { pushEvents } from './calendar/events'
 import { calendarConnected, syncBusy } from './calendar/google'
 import type { App, Env } from './env'
-import { cleanUp, queueReminders, queueUnapproved } from './mail/jobs'
+import { cleanUp, queueFollowUps, queueReminders, queueUnapproved } from './mail/jobs'
 import { flush } from './mail/outbox'
 import { flushSms } from './mail/sms'
 import { account } from './pages/account'
@@ -42,6 +42,7 @@ export default {
     await pushEvents(env)
     await queueReminders(env, event.scheduledTime)
     await queueUnapproved(env, event.scheduledTime)
+    await queueFollowUps(env, event.scheduledTime)
     await flush(env, Date.now())
     await flushSms(env, Date.now())
     await cleanUp(env, Date.now())

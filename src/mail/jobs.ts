@@ -1,6 +1,6 @@
 import type { Context } from 'hono'
 import { adminEmails } from '../auth/session'
-import { between, getAppointment } from '../db/appointments'
+import { between, followUps, getAppointment } from '../db/appointments'
 import { openSlotsFor } from '../db/open'
 import type { Treatment } from '../db/treatments'
 import type { App, Env } from '../env'
@@ -172,6 +172,28 @@ export async function queueUnapproved(env: Env, now: number): Promise<void> {
     dedupeKey: `unapproved:${tomorrow}`,
     subject: `תורים מחר (${day}.${month}) בלי אישור הגעה: ${due.length}`,
     body: `${lines.join('\n\n')}\n\nליומן: ${env.SITE_URL}/admin`,
+  }])
+}
+
+/**
+ * The same evening, tells her whose second session is still to be booked. It repeats each day
+ * until she books it or says on the calendar that it is not needed.
+ */
+export async function queueFollowUps(env: Env, now: number): Promise<void> {
+  const local = toLocal(now)
+  if (local.minutes < UNAPPROVED_FROM) return
+  const due = (await followUps(env.DB, now)).filter((w) => w.start_ms <= now)
+  if (!due.length) return
+  const lines = due.map((w) => {
+    const first = toLocal(w.start_ms).date.split('-').reverse().join('.')
+    return `${w.client_name} · ${w.client_phone} · ${w.treatment_name} (טיפול ראשון ב-${first})`
+  })
+  await enqueue(env.DB, [{
+    to: CONTACT.email,
+    priority: 1,
+    dedupeKey: `followup:${local.date}`,
+    subject: `לקבוע המשך טיפול: ${due.length}`,
+    body: `${lines.join('\n\n')}\n\nלקביעה, או לסימון שלא צריך: ${env.SITE_URL}/admin`,
   }])
 }
 

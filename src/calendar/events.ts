@@ -1,4 +1,4 @@
-import { calendarName, NEEDS_FOLLOW_UP, type AppointmentWithClient } from '../db/appointments'
+import type { AppointmentWithClient } from '../db/appointments'
 import type { Env } from '../env'
 import { accessToken, calendarConnected } from './google'
 
@@ -12,12 +12,12 @@ const KEEP = 30 * 86_400_000
 /** Each one is up to two requests, and the free plan allows 50 an invocation. */
 const PER_RUN = 10
 
-type Row = AppointmentWithClient & { gcal_ms: number | null; needs_follow_up: number }
+type Row = AppointmentWithClient & { gcal_ms: number | null }
 
 const eventOf = (id: string, a: Row) => ({
   id,
   status: 'confirmed',
-  summary: `${calendarName(a)} · ${a.treatment_name}`,
+  summary: `${a.client_name} · ${a.treatment_name}`,
   description: a.client_phone,
   location: a.address,
   start: { dateTime: new Date(a.start_ms).toISOString() },
@@ -65,10 +65,8 @@ export async function pushEvents(env: Env): Promise<void> {
     const gone = await db.prepare('SELECT appointment_id AS id FROM calendar_removals LIMIT ?').bind(PER_RUN).all<{ id: number }>()
     const { results } = await db
       .prepare(
-        `SELECT a.*, c.name AS client_name, c.phone AS client_phone, ${NEEDS_FOLLOW_UP} AS needs_follow_up
-         FROM appointments a JOIN clients c ON c.id = a.client_id
-         -- The mark can change with no change to the appointment itself, such as when the second one is booked.
-         WHERE (a.gcal_ms IS NOT a.updated_at OR a.gcal_follow != ${NEEDS_FOLLOW_UP}) AND a.end_ms > ?1 AND NOT (a.status = 'cancelled' AND a.gcal_ms IS NULL)
+        `SELECT a.*, c.name AS client_name, c.phone AS client_phone FROM appointments a JOIN clients c ON c.id = a.client_id
+         WHERE a.gcal_ms IS NOT a.updated_at AND a.end_ms > ?1 AND NOT (a.status = 'cancelled' AND a.gcal_ms IS NULL)
          ORDER BY a.updated_at LIMIT ?2`,
       )
       .bind(Date.now() - KEEP, PER_RUN - gone.results.length)
@@ -77,7 +75,7 @@ export async function pushEvents(env: Env): Promise<void> {
 
     const calendar = google(env, await accessToken(env, SCOPE))
     const removed: number[] = []
-    const sent: { id: number; at: number; follow: number }[] = []
+    const sent: { id: number; at: number }[] = []
     let failure = ''
     const attempt = async (work: Promise<void>, done: () => void) => {
       try {
@@ -91,13 +89,12 @@ export async function pushEvents(env: Env): Promise<void> {
     for (const { id } of gone.results) await attempt(calendar.remove(id), () => removed.push(id))
     for (const a of results) {
       const work = a.status === 'cancelled' ? calendar.remove(a.id) : calendar.write(a)
-      await attempt(work, () => sent.push({ id: a.id, at: a.updated_at, follow: a.needs_follow_up }))
+      await attempt(work, () => sent.push({ id: a.id, at: a.updated_at }))
     }
     await db.batch([
       db
         .prepare(
-          `UPDATE appointments SET gcal_ms = s.value ->> 'at', gcal_follow = s.value ->> 'follow'
-           FROM json_each(?) s WHERE appointments.id = s.value ->> 'id'`,
+          `UPDATE appointments SET gcal_ms = s.value ->> 'at' FROM json_each(?) s WHERE appointments.id = s.value ->> 'id'`,
         )
         .bind(JSON.stringify(sent)),
       // A number that was just written again belongs to the new appointment now.
