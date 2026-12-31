@@ -30,7 +30,7 @@ function Editor({ t, categories, addresses, others }: { t?: Treatment; categorie
         </select>
       </label>
       <div class="fields">
-        <label>משך בדקות<input type="number" name="duration" min={5} max={600} value={String(t?.duration_min ?? 30)} required /></label>
+        <label>משך בדקות<input type="number" name="duration" min={5} value={String(t?.duration_min ?? 30)} required /></label>
         <label>הפסקה אחרי (דקות)<input type="number" name="buffer" min={0} max={240} value={String(t?.buffer_min ?? 30)} required /></label>
       </div>
       {/* Their own row, so the two ends of a range stay side by side. */}
@@ -199,10 +199,10 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
   const f = await readForm(c)
   const name = f('name')
   const category = f('category')
-  const duration_min = integer(f('duration'), 5, 600)
+  const duration_min = integer(f('duration'), 5, Number.MAX_SAFE_INTEGER)
   const price_ils = integer(f('price'), 0, 100_000)
   if (!validName(name) || !(await listCategories(c.env.DB)).some((k) => k.key === category) || duration_min === null || price_ils === null) {
-    return page(c, { adding: true, error: 'בדקי את השם, הקטגוריה, המשך (5 עד 600 דקות) והמחיר.', status: 400 })
+    return page(c, { adding: true, error: 'בדקי את השם, הקטגוריה, המשך (לפחות 5 דקות) והמחיר.', status: 400 })
   }
   const addresses = await listAddresses(c.env.DB)
   // A form without the field keeps the address the treatment has.

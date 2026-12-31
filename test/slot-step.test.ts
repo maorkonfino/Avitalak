@@ -48,3 +48,14 @@ describe('the gap between offered times', () => {
     await save('15')
   })
 })
+
+describe('the length of a treatment', () => {
+  it('can be as long as a course', async () => {
+    const owner = await signIn('owner@example.com')
+    const before = (await getTreatment(env.DB, 3))!.duration_min
+    expect(await (await get('/admin/treatments?id=3', owner)).text()).not.toMatch(/name="duration"[^>]*max=/)
+    expect((await post('/admin/treatments', { ...fields, duration: '1080' }, owner)).status).toBe(302)
+    expect((await getTreatment(env.DB, 3))!.duration_min).toBe(1080)
+    await post('/admin/treatments', { ...fields, duration: String(before) }, owner)
+  })
+})
