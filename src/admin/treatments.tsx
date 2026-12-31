@@ -31,9 +31,12 @@ function Editor({ t, categories, addresses, others }: { t?: Treatment; categorie
       </label>
       <div class="fields">
         <label>משך בדקות<input type="number" name="duration" min={5} max={600} value={String(t?.duration_min ?? 30)} required /></label>
-        <label>מחיר בש"ח<input type="number" name="price" min={0} max={100000} value={String(t?.price_ils ?? '')} required /></label>
-        <label>עד מחיר (רק לטווח)<input type="number" name="priceMax" min={1} max={100000} value={String(t?.price_max_ils ?? '')} /></label>
         <label>סדר הצגה<input type="number" name="sort" value={String(t?.sort ?? 999)} required /></label>
+      </div>
+      {/* Their own row, so the two ends of a range stay side by side. */}
+      <div class="fields">
+        <label>מחיר בש"ח<input type="number" name="price" min={0} max={100000} value={String(t?.price_ils ?? '')} required /></label>
+        <label>עד מחיר (לטווח)<input type="number" name="priceMax" min={1} max={100000} value={String(t?.price_max_ils ?? '')} /></label>
       </div>
       <label>תיאור (לא חובה)<textarea name="description" maxlength={3000}>{t?.description ?? ''}</textarea></label>
       <fieldset class="weekdays">
