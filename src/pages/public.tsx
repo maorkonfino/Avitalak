@@ -71,14 +71,14 @@ publicPages.get('/', async (c) => {
     <Layout title="דף בית" user={c.get('user')}>
       <section class="hero">
         <img src={photo.src('hero')} alt="" width="1200" height="800" />
-        <h1>״כשהיופי טבעי לך״<br />אביטל- הקוסמת האישית שלך 💫</h1>
+        <h1>״כשהיופי טבעי לך״<br />אביטל- הקוסמת האישית שלך</h1>
         <p class="row">
           <a class="button" href="#book">לקביעת תור</a>
           <a class="button ghost" href={waLink(CONTACT.phone, 'היי אביטל, ')}>וואטסאפ</a>
         </p>
       </section>
       <section id="book" class="services">
-        <h2>מה נעשה היום?</h2>
+        <h2>במה אוכל לפנק אותך?</h2>
         <style>{filter}</style>
         <fieldset class="tabs">
           <legend class="sr">בחירת קטגוריה</legend>
