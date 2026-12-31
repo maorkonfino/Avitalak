@@ -160,7 +160,7 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
               <strong>{a.treatment_name}</strong>
               <p>{formatHe(a.start_ms)} · {priceOf(a)}<br />{a.address}</p>
               {canClientChange(a.start_ms, now) ? (
-                <div class="row">
+                <div class="choices">
                   <a class="button ghost" href={`/account/${a.id}/move`}>שינוי מועד</a>
                   <details>
                     <summary class="button ghost">ביטול</summary>
@@ -201,7 +201,7 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
             </ul>
           </>
         )}
-        <form method="post" action="/logout"><button class="ghost">התנתקות</button></form>
+        <form method="post" action="/logout" class="logout"><button class="ghost">התנתקות</button></form>
       </section>
     </Layout>,
     opts.status ?? 200,

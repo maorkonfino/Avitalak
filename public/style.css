@@ -272,3 +272,11 @@ button.chip { background: #fff; color: var(--ink); border-color: var(--line); pa
 .date-box input::-webkit-datetime-edit, .date-box input::-webkit-date-and-time-value { opacity: 0; }
 .date-box span { position: absolute; inset-block: 0; inset-inline-start: .7rem; display: flex; align-items: center; direction: ltr; pointer-events: none; color: var(--ink); }
 .date-box span.empty { color: #7a6a5c; }
+
+/* Change and cancel side by side at one size; opening "cancel" grows only its own column. */
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; align-items: start; }
+.choices > .button, .choices summary, .choices button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 2.9rem; margin: 0; padding: .4rem .5rem; line-height: 1.3; text-align: center; }
+.choices summary { list-style: none; }
+.choices summary::-webkit-details-marker { display: none; }
+.choices form { margin: .5rem 0 0; }
+.logout { text-align: center; margin-top: 1.25rem; }
