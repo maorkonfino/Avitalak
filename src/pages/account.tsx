@@ -9,7 +9,7 @@ import { isOpen, openSlots } from '../db/open'
 import { getSettings } from '../db/schedule'
 import { getTreatment, listTreatments } from '../db/treatments'
 import type { App } from '../env'
-import { CONTACT, price, waLink } from '../lib/text'
+import { CONTACT, waLink, priceOf } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
 import { notify, onFreed, sendSoon, tooManyChanges } from '../mail/jobs'
 import { clientIp, localPath, readForm, validEmail } from './forms'
@@ -157,7 +157,7 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
           {upcoming.map((a) => (
             <li>
               <strong>{a.treatment_name}</strong>
-              <p>{formatHe(a.start_ms)} · {price(a.price_ils)}<br />{a.address}</p>
+              <p>{formatHe(a.start_ms)} · {priceOf(a)}<br />{a.address}</p>
               {canClientChange(a.start_ms, now) ? (
                 <div class="row">
                   <a class="button ghost" href={`/account/${a.id}/move`}>שינוי מועד</a>
@@ -193,7 +193,7 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
             <ul class="history">
               {past.map((a) => (
                 <li class="line">
-                  <span>{shortDate(toLocal(a.start_ms).date)} · {a.treatment_name} · {price(a.price_ils)}</span>
+                  <span>{shortDate(toLocal(a.start_ms).date)} · {a.treatment_name} · {priceOf(a)}</span>
                   {offered.has(a.treatment_id) && <a href={`/book/${a.treatment_id}`}>לקבוע שוב</a>}
                 </li>
               ))}

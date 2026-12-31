@@ -3,7 +3,7 @@ import { aboutText, paragraphs } from '../db/about'
 import { photos, type Slot } from '../db/photos'
 import { COURSES, listCategories, listTreatments, type Treatment } from '../db/treatments'
 import type { App } from '../env'
-import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
+import { CANCEL_POLICY, CONTACT, duration, waLink, priceOf } from '../lib/text'
 import { Layout } from './layout'
 
 export const publicPages = new Hono<App>()
@@ -21,7 +21,7 @@ function Card({ t }: { t: Treatment }) {
       <p class="meta">
         {duration(t.duration_min)}
         <br />
-        {price(t.price_ils)}
+        {priceOf(t)}
       </p>
       <a class="button" href={`/book/${t.id}`} aria-label={`קביעת תור: ${t.name}`}>קבעי תור</a>
     </article>
@@ -33,7 +33,7 @@ function Row({ t }: { t: Treatment }) {
     <li class={`item ${t.category}`}>
       <div>
         <h3>{t.name}</h3>
-        <p>{duration(t.duration_min)} · {price(t.price_ils)}</p>
+        <p>{duration(t.duration_min)} · {priceOf(t)}</p>
         {t.description && (
           <details>
             <summary>פרטים</summary>

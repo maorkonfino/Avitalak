@@ -10,6 +10,10 @@ export const CANCEL_POLICY = 'ביטול תור עד 24 שעות ממועד הת
 
 export const price = (ils: number) => `${ils.toLocaleString('en-US')} ₪`
 
+/** A treatment's or an appointment's price. Words, not a dash, which right-to-left text shows back to front. */
+export const priceOf = (x: { price_ils: number; price_max_ils?: number | null }) =>
+  x.price_max_ils ? `${x.price_ils.toLocaleString('en-US')} עד ${price(x.price_max_ils)}` : price(x.price_ils)
+
 export function duration(min: number): string {
   const h = Math.floor(min / 60)
   const m = min % 60

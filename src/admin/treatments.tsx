@@ -5,7 +5,7 @@ import {
 } from '../db/treatments'
 import { addAddress, deleteAddress, listAddresses, renameAddress, type Address } from '../db/addresses'
 import type { App } from '../env'
-import { duration, price } from '../lib/text'
+import { duration, priceOf } from '../lib/text'
 import { readForm, validName } from '../pages/forms'
 import { AdminLayout } from './layout'
 
@@ -32,6 +32,7 @@ function Editor({ t, categories, addresses, others }: { t?: Treatment; categorie
       <div class="fields">
         <label>משך בדקות<input type="number" name="duration" min={5} max={600} value={String(t?.duration_min ?? 30)} required /></label>
         <label>מחיר בש"ח<input type="number" name="price" min={0} max={100000} value={String(t?.price_ils ?? '')} required /></label>
+        <label>עד מחיר (רק לטווח)<input type="number" name="priceMax" min={1} max={100000} value={String(t?.price_max_ils ?? '')} /></label>
         <label>סדר הצגה<input type="number" name="sort" value={String(t?.sort ?? 999)} required /></label>
       </div>
       <label>תיאור (לא חובה)<textarea name="description" maxlength={3000}>{t?.description ?? ''}</textarea></label>
@@ -164,7 +165,7 @@ async function page(c: Context<App>, opts: View = {}) {
               <ul class="list">
                 {all.filter((t) => t.category === key).map((t) => (
                   <li class={t.active ? 'treatment' : 'treatment muted'}>
-                    <a href={`/admin/treatments?id=${t.id}`}>{t.name}</a> · {duration(t.duration_min)} · {price(t.price_ils)}
+                    <a href={`/admin/treatments?id=${t.id}`}>{t.name}</a> · {duration(t.duration_min)} · {priceOf(t)}
                     {!t.active && ' · מוסתר'}
                     <Remove id={t.id} name={t.name} coming={coming.get(t.id) ?? 0} />
                   </li>
@@ -205,7 +206,16 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
   // As with the address, a form without the field keeps what the treatment has.
   const sentFollowUp = typeof (await c.req.parseBody()).followUp === 'string'
   const follow_up_id = sentFollowUp ? Number(f('followUp')) || null : ((await getTreatment(c.env.DB, Number(f('id'))))?.follow_up_id ?? null)
+  // Blank means a set price; a form without the field keeps what the treatment has.
+  const sentMax = typeof (await c.req.parseBody()).priceMax === 'string'
+  const price_max_ils = !sentMax
+    ? ((await getTreatment(c.env.DB, Number(f('id'))))?.price_max_ils ?? null)
+    : f('priceMax') ? integer(f('priceMax'), price_ils + 1, 100_000) : null
+  if (sentMax && f('priceMax') && price_max_ils === null) {
+    return page(c, { adding: true, error: 'ב"עד מחיר" צריך סכום גבוה מהמחיר, או להשאיר ריק.', status: 400 })
+  }
   await saveTreatment(c.env.DB, {
+    price_max_ils,
     follow_up_id,
     id: Number(f('id')) || undefined,
     name,

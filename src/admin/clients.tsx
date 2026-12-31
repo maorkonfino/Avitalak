@@ -3,7 +3,7 @@ import { forClient, isVisit } from '../db/appointments'
 import { createClient, getClient, getClientByEmail, normalizeEmail, type Client } from '../db/clients'
 import type { App } from '../env'
 import { parseClientsCsv, type ImportedClient } from '../lib/csv'
-import { price, waLink } from '../lib/text'
+import { price, waLink, priceOf } from '../lib/text'
 import { formatHe, toLocal } from '../lib/time'
 import { readForm, validEmail, validName, validPhone } from '../pages/forms'
 import { AdminLayout, NoteForm, shortDate } from './layout'
@@ -176,7 +176,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 400 = 200) 
             <li class={a.status === 'cancelled' ? 'cancelled' : ''}>
               <div class="line">
                 <span><a href={`/admin/appointments/${a.id}`}>{day(a.start_ms)}</a> · {a.treatment_name}</span>
-                <span>{STATUS[a.status] || price(a.price_ils)}</span>
+                <span>{STATUS[a.status] || priceOf(a)}</span>
               </div>
               {a.note && <p class="pre">{a.note}</p>}
               {a.status !== 'cancelled' && (

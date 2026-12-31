@@ -11,7 +11,7 @@ import { isOpen, openSlots } from '../db/open'
 import { getSettings } from '../db/schedule'
 import { getTreatment, type Treatment } from '../db/treatments'
 import type { App } from '../env'
-import { CANCEL_POLICY, CONTACT, duration, price, waLink } from '../lib/text'
+import { CANCEL_POLICY, CONTACT, duration, waLink, priceOf } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
 import { inPart, isPart, MAX_RANGE_DAYS, PARTS, type Part } from '../lib/waitlist'
 import { notify, sendSoon, tooManyChanges } from '../mail/jobs'
@@ -71,7 +71,7 @@ async function picker(c: Context<App>, base: Treatment, opts: { date?: string; e
     <Layout title={t.name} user={user}>
       <section class="panel wide">
         <h1>{t.name}</h1>
-        <p class="center">{duration(t.duration_min)} · {price(t.price_ils)}</p>
+        <p class="center">{duration(t.duration_min)} · {priceOf(t)}</p>
         <p class="center">{address}</p>
         {t.description && <p class="pre">{t.description}</p>}
         {opts.error && <p class="error" role="alert">{opts.error}</p>}
@@ -115,7 +115,7 @@ function DetailsPage({ t, address, start, client, email, user, error, sms, typed
     <Layout title="פרטים" user={user}>
       <section class="panel">
         <h1>הפרטים שלך</h1>
-        <p class="notice">{t.name} · {formatHe(start)} · {price(t.price_ils)}<br />{address}</p>
+        <p class="notice">{t.name} · {formatHe(start)} · {priceOf(t)}<br />{address}</p>
         {error && <p class="error" role="alert">{error}</p>}
         <form method="post" action={`/book/${t.id}/details`}>
           <input type="hidden" name="start" value={String(start)} />

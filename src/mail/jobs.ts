@@ -4,7 +4,7 @@ import { between, followUps, getAppointment } from '../db/appointments'
 import { openSlotsFor, slotKey } from '../db/open'
 import type { Treatment } from '../db/treatments'
 import type { App, Env } from '../env'
-import { CONTACT, price } from '../lib/text'
+import { CONTACT, priceOf } from '../lib/text'
 import { addDays, formatHe, toClock, toLocal, toUtc } from '../lib/time'
 import { inPart, type Part } from '../lib/waitlist'
 import { confirmToken } from './confirm'
@@ -23,7 +23,7 @@ export async function notify(env: Env, kind: keyof typeof EVENTS, apptId: number
     phone: a.client_phone,
     treatment: a.treatment_name,
     when: formatHe(a.start_ms),
-    price: price(a.price_ils),
+    price: priceOf(a),
     address: a.address,
     link: `${env.SITE_URL}/account`,
     event: EVENTS[kind],
@@ -128,7 +128,7 @@ export async function queueReminders(env: Env, now: number): Promise<void> {
       name: a.client_name,
       treatment: a.treatment_name,
       when: formatHe(a.start_ms),
-      price: price(a.price_ils),
+      price: priceOf(a),
       address: a.address,
       link: `${env.SITE_URL}/account`,
     }
