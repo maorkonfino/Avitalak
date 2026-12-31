@@ -17,7 +17,7 @@ function Editor({ t, categories, addresses, others }: { t?: Treatment; categorie
   const days = t?.days?.split(',') ?? []
   return (
     <form method="post" action="/admin/treatments" class="panel">
-      {t && <input type="hidden" name="id" value={String(t.id)} />}
+      {!!t?.id && <input type="hidden" name="id" value={String(t.id)} />}
       <label>שם<input name="name" value={t?.name ?? ''} required maxlength={80} /></label>
       <label>קטגוריה
         <select name="category">
@@ -201,14 +201,28 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
   const category = f('category')
   const duration_min = integer(f('duration'), 5, Number.MAX_SAFE_INTEGER)
   const price_ils = integer(f('price'), 0, 100_000)
+  /** Shows the form again as she filled it, on the same treatment, so a mistake costs only its correction. */
+  const retry = (error: string) => {
+    // What she typed, as typed: the inputs only print it back.
+    const draft = {
+      id: Number(f('id')) || undefined,
+      name, category, address_id: Number(f('address')),
+      duration_min: f('duration'), buffer_min: f('buffer'), price_ils: f('price'), price_max_ils: f('priceMax'),
+      slot_step: f('step'), sort: f('sort'), description: f('description'),
+      days: WEEKDAYS.map((_, i) => i).filter((i) => f(`day${i}`) === 'on').join(','),
+      follow_up_id: Number(f('followUp')) || null,
+      active: f('active') === 'on' ? 1 : 0,
+    } as unknown as Treatment
+    return page(c, { edit: draft, error, status: 400 })
+  }
   if (!validName(name) || !(await listCategories(c.env.DB)).some((k) => k.key === category) || duration_min === null || price_ils === null) {
-    return page(c, { adding: true, error: 'בדקי את השם, הקטגוריה, המשך (לפחות 5 דקות) והמחיר.', status: 400 })
+    return retry('בדקי את השם, הקטגוריה, המשך (לפחות 5 דקות) והמחיר.')
   }
   const addresses = await listAddresses(c.env.DB)
   // A form without the field keeps the address the treatment has.
   const chosen = f('address') || String((await getTreatment(c.env.DB, Number(f('id'))))?.address_id ?? addresses[0]!.id)
   const address = addresses.find((x) => String(x.id) === chosen)
-  if (!address) return page(c, { adding: true, error: 'בחרי כתובת מהרשימה.', status: 400 })
+  if (!address) return retry('בחרי כתובת מהרשימה.')
   const days = WEEKDAYS.map((_, i) => i).filter((i) => f(`day${i}`) === 'on')
   // As with the address, a form without the field keeps what the treatment has.
   const sentFollowUp = typeof (await c.req.parseBody()).followUp === 'string'
@@ -219,19 +233,19 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
     ? ((await getTreatment(c.env.DB, Number(f('id'))))?.price_max_ils ?? null)
     : f('priceMax') ? integer(f('priceMax'), price_ils + 1, 100_000) : null
   if (sentMax && f('priceMax') && price_max_ils === null) {
-    return page(c, { adding: true, error: 'ב"עד מחיר" צריך סכום גבוה מהמחיר, או להשאיר ריק.', status: 400 })
+    return retry('ב"עד מחיר" צריך סכום גבוה מהמחיר, או להשאיר ריק.')
   }
   // Kept, like the others, when the form does not send it.
   const sentBuffer = typeof (await c.req.parseBody()).buffer === 'string'
   const buffer_min = sentBuffer ? integer(f('buffer'), 0, 240) : ((await getTreatment(c.env.DB, Number(f('id'))))?.buffer_min ?? 30)
-  if (buffer_min === null) return page(c, { adding: true, error: 'ההפסקה אחרי הטיפול צריכה להיות בין 0 ל-240 דקות.', status: 400 })
+  if (buffer_min === null) return retry('ההפסקה אחרי הטיפול צריכה להיות בין 0 ל-240 דקות.')
   // Blank means the general setting.
   const sentStep = typeof (await c.req.parseBody()).step === 'string'
   const slot_step = !sentStep
     ? ((await getTreatment(c.env.DB, Number(f('id'))))?.slot_step ?? null)
     : f('step') ? integer(f('step'), 5, 240) : null
   if (sentStep && f('step') && slot_step === null) {
-    return page(c, { adding: true, error: 'המרווח בין שעות צריך להיות בין 5 ל-240 דקות, או להשאיר ריק.', status: 400 })
+    return retry('המרווח בין שעות צריך להיות בין 5 ל-240 דקות, או להשאיר ריק.')
   }
   await saveTreatment(c.env.DB, {
     slot_step,
