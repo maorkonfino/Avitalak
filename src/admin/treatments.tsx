@@ -38,7 +38,10 @@ function Editor({ t, categories, addresses, others }: { t?: Treatment; categorie
         <label>מחיר בש"ח<input type="number" name="price" min={0} max={100000} value={String(t?.price_ils ?? '')} required /></label>
         <label>עד מחיר (לטווח)<input type="number" name="priceMax" min={1} max={100000} value={String(t?.price_max_ils ?? '')} /></label>
       </div>
-      <label>סדר הצגה<input type="number" name="sort" value={String(t?.sort ?? 999)} required /></label>
+      <div class="fields">
+        <label>מרווח בין שעות (דקות)<input type="number" name="step" min={5} max={240} value={String(t?.slot_step ?? '')} placeholder="כללי" /></label>
+        <label>סדר הצגה<input type="number" name="sort" value={String(t?.sort ?? 999)} required /></label>
+      </div>
       <label>תיאור (לא חובה)<textarea name="description" maxlength={3000}>{t?.description ?? ''}</textarea></label>
       <fieldset class="weekdays">
         <legend>ימים מסוימים בלבד (ריק = כל יום פתוח)</legend>
@@ -222,7 +225,16 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
   const sentBuffer = typeof (await c.req.parseBody()).buffer === 'string'
   const buffer_min = sentBuffer ? integer(f('buffer'), 0, 240) : ((await getTreatment(c.env.DB, Number(f('id'))))?.buffer_min ?? 30)
   if (buffer_min === null) return page(c, { adding: true, error: 'ההפסקה אחרי הטיפול צריכה להיות בין 0 ל-240 דקות.', status: 400 })
+  // Blank means the general setting.
+  const sentStep = typeof (await c.req.parseBody()).step === 'string'
+  const slot_step = !sentStep
+    ? ((await getTreatment(c.env.DB, Number(f('id'))))?.slot_step ?? null)
+    : f('step') ? integer(f('step'), 5, 240) : null
+  if (sentStep && f('step') && slot_step === null) {
+    return page(c, { adding: true, error: 'המרווח בין שעות צריך להיות בין 5 ל-240 דקות, או להשאיר ריק.', status: 400 })
+  }
   await saveTreatment(c.env.DB, {
+    slot_step,
     buffer_min,
     price_max_ils,
     follow_up_id,

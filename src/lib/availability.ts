@@ -10,6 +10,8 @@ export type SlotInput = {
   treatmentId?: number
   /** The break she needs after this treatment. */
   bufferMin?: number
+  /** Between offered start times, when this treatment has its own. */
+  stepMin?: number | null
   weekly: Interval[][]
   overrides: Override[]
   busy: { start_ms: number; end_ms: number }[]
@@ -22,7 +24,7 @@ export type SlotInput = {
 const MINUTE = 60_000
 
 export function slotsFor(input: SlotInput): number[] {
-  const { date, durationMin, treatmentDays, addressId, treatmentId, bufferMin = 0, weekly, overrides, busy, settings, now, admin } = input
+  const { date, durationMin, treatmentDays, addressId, treatmentId, bufferMin = 0, stepMin, weekly, overrides, busy, settings, now, admin } = input
   const today = toLocal(now).date
   if (!admin && (date < today || date > addDays(today, settings.horizonDays))) return []
 
@@ -46,7 +48,7 @@ export function slotsFor(input: SlotInput): number[] {
   for (const { start, end } of open) {
     // Clocks change at night, never inside opening hours, so one conversion per interval is enough.
     const opens = toUtc(date, start)
-    for (let m = start; m + durationMin <= end; m += settings.slotStep) {
+    for (let m = start; m + durationMin <= end; m += stepMin || settings.slotStep) {
       const from = opens + (m - start) * MINUTE
       const to = from + durationMin * MINUTE
       if (from < earliest) continue
