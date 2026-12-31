@@ -123,3 +123,29 @@ export const isVisit = (a: Appointment, now: number) => a.status === 'done' || (
 export function canClientChange(startMs: number, now: number): boolean {
   return startMs - now > 24 * 60 * MINUTE
 }
+
+export type FollowUp = { id: number; start_ms: number; client_name: string; client_phone: string; client_email: string | null; treatment_id: number; treatment_name: string }
+
+/**
+ * First sessions, from their day on, whose second is not booked yet. `only` narrows it to one of them.
+ */
+export async function followUps(db: D1Database, now: number, only?: number): Promise<FollowUp[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT a.id, a.start_ms, c.name AS client_name, c.phone AS client_phone, c.email AS client_email,
+         next.id AS treatment_id, next.name AS treatment_name
+       FROM appointments a
+       JOIN treatments t ON t.id = a.treatment_id
+       JOIN treatments next ON next.id = t.follow_up_id AND next.removed = 0
+       JOIN clients c ON c.id = a.client_id
+       WHERE a.status IN ('booked', 'done') AND a.no_follow_up = 0 AND a.start_ms < ?1 AND (?2 IS NULL OR a.id = ?2)
+         AND NOT EXISTS (
+           SELECT 1 FROM appointments o WHERE o.client_id = a.client_id AND o.treatment_id = next.id
+             AND o.status != 'cancelled' AND o.start_ms > a.start_ms)
+       ORDER BY a.start_ms LIMIT 20`,
+    )
+    // Later today counts: she can book the second while the client is still with her.
+    .bind(now + 12 * 3_600_000, only ?? null)
+    .all<FollowUp>()
+  return results
+}

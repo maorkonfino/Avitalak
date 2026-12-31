@@ -13,7 +13,7 @@ export const treatmentAdmin = new Hono<App>()
 
 const WEEKDAYS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש']
 
-function Editor({ t, categories, addresses }: { t?: Treatment; categories: Category[]; addresses: Address[] }) {
+function Editor({ t, categories, addresses, others }: { t?: Treatment; categories: Category[]; addresses: Address[]; others: Treatment[] }) {
   const days = t?.days?.split(',') ?? []
   return (
     <form method="post" action="/admin/treatments" class="panel">
@@ -39,6 +39,12 @@ function Editor({ t, categories, addresses }: { t?: Treatment; categories: Categ
         <legend>ימים מסוימים בלבד (ריק = כל יום פתוח)</legend>
         {WEEKDAYS.map((d, i) => <label class="check"><input type="checkbox" name={`day${i}`} checked={days.includes(String(i))} />{d}</label>)}
       </fieldset>
+      <label>אחרי הטיפול להזכיר לי לקבוע (לא חובה)
+        <select name="followUp">
+          <option value="">בלי תזכורת</option>
+          {others.filter((x) => x.id !== t?.id).map((x) => <option value={String(x.id)} selected={t?.follow_up_id === x.id}>{x.name}</option>)}
+        </select>
+      </label>
       <label class="check"><input type="checkbox" name="active" checked={t ? t.active === 1 : true} />מוצג באתר</label>
       <button>שמירה</button>
     </form>
@@ -143,7 +149,7 @@ async function page(c: Context<App>, opts: View = {}) {
         </>
       ) : opts.edit || opts.adding ? (
         <>
-          <Editor t={opts.edit} categories={categories} addresses={addresses} />
+          <Editor t={opts.edit} categories={categories} addresses={addresses} others={all} />
         </>
       ) : (
         <>
@@ -196,7 +202,11 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
   const address = addresses.find((x) => String(x.id) === chosen)
   if (!address) return page(c, { adding: true, error: 'בחרי כתובת מהרשימה.', status: 400 })
   const days = WEEKDAYS.map((_, i) => i).filter((i) => f(`day${i}`) === 'on')
+  // As with the address, a form without the field keeps what the treatment has.
+  const sentFollowUp = typeof (await c.req.parseBody()).followUp === 'string'
+  const follow_up_id = sentFollowUp ? Number(f('followUp')) || null : ((await getTreatment(c.env.DB, Number(f('id'))))?.follow_up_id ?? null)
   await saveTreatment(c.env.DB, {
+    follow_up_id,
     id: Number(f('id')) || undefined,
     name,
     category,

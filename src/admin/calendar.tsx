@@ -1,5 +1,5 @@
 import { Hono, type Context } from 'hono'
-import { between, book, getAppointment, move, reopen, setStatus } from '../db/appointments'
+import { between, book, followUps, getAppointment, move, reopen, setStatus } from '../db/appointments'
 import { createClient, getClientByEmail, normalizeEmail, type Client } from '../db/clients'
 import { getHours, getSettings } from '../db/schedule'
 import { getTreatment, listTreatments } from '../db/treatments'
@@ -47,6 +47,7 @@ calendar.get('/admin', async (c) => {
   const { weekly, overrides } = await getHours(c.env.DB, first, week.at(-1)!)
   const cancelled = appointments.filter((a) => a.status === 'cancelled')
   const gmail = await gmailConnection(c.env.DB)
+  const waiting = await followUps(c.env.DB, Date.now())
 
   const link = (d: string) => `/admin?date=${d}${day ? '&view=day' : ''}`
   const step = day ? 1 : 7
@@ -55,6 +56,18 @@ calendar.get('/admin', async (c) => {
     <AdminLayout title="יומן" user={c.get('user')} bare>
       {!!gmail?.broken && (
         <p class="error" role="alert">האתר לא מצליח לשלוח דוא"ל. <a href="/connect-gmail">לאשר מחדש את Gmail</a></p>
+      )}
+      {waiting.length > 0 && (
+        <section class="notice">
+          <strong>לקבוע המשך טיפול:</strong>
+          {waiting.map((w) => (
+            <div class="follow">
+              <span>{w.client_name} · {w.treatment_name}<br /><small>טיפול ראשון ב-{shortDate(toLocal(w.start_ms).date)}</small></span>
+              <a class="button" href={`/admin/appointments/new?follow=${w.id}`}>לקביעה</a>
+              <form method="post" action={`/admin/appointments/${w.id}/no-follow-up`}><button class="ghost">לא צריך</button></form>
+            </div>
+          ))}
+        </section>
       )}
       <div class="cal-bar">
         <h1>{title}</h1>
@@ -118,7 +131,29 @@ async function newPage(c: Context<App>, q: { treatment?: string; date?: string; 
   )
 }
 
-calendar.get('/admin/appointments/new', (c) => newPage(c, c.req.query()))
+/** The second session is usually a few weeks on; she changes the date as she likes. */
+const FOLLOW_UP_AFTER_DAYS = 35
+
+calendar.get('/admin/appointments/new', async (c) => {
+  // Only the appointment's number travels in the address; the client's details are looked up here.
+  const follow = Number(c.req.query('follow'))
+  const [first] = follow ? await followUps(c.env.DB, Date.now(), follow) : []
+  if (!first) return newPage(c, c.req.query())
+  const later = addDays(toLocal(first.start_ms).date, FOLLOW_UP_AFTER_DAYS)
+  const today = toLocal(Date.now()).date
+  return newPage(c, {
+    treatment: String(first.treatment_id),
+    date: later > today ? later : today,
+    name: first.client_name,
+    phone: first.client_phone,
+    email: first.client_email ?? '',
+  })
+})
+
+calendar.post('/admin/appointments/:id/no-follow-up', async (c) => {
+  await c.env.DB.prepare('UPDATE appointments SET no_follow_up = 1 WHERE id = ?').bind(Number(c.req.param('id'))).run()
+  return c.redirect('/admin')
+})
 
 async function findOrCreateClient(db: D1Database, d: { name: string; phone: string; email: string }): Promise<Client> {
   if (d.email) {

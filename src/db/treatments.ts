@@ -55,6 +55,8 @@ export type Treatment = {
   /** Comma-separated weekdays (0 = Sunday), or null for any open day. */
   days: string | null
   address_id: number
+  /** The second session to remind her to book after this one, or null. */
+  follow_up_id?: number | null
 }
 
 export async function listTreatments(db: D1Database, opts: { includeHidden?: boolean } = {}): Promise<Treatment[]> {
@@ -68,10 +70,10 @@ export function getTreatment(db: D1Database, id: number): Promise<Treatment | nu
 }
 
 export async function saveTreatment(db: D1Database, t: Omit<Treatment, 'id'> & { id?: number }): Promise<void> {
-  const values = [t.name, t.category, t.duration_min, t.price_ils, t.description, t.sort, t.active, t.days, t.address_id]
+  const values = [t.name, t.category, t.duration_min, t.price_ils, t.description, t.sort, t.active, t.days, t.address_id, t.follow_up_id ?? null]
   const sql = t.id
-    ? `UPDATE treatments SET name=?, category=?, duration_min=?, price_ils=?, description=?, sort=?, active=?, days=?, address_id=? WHERE id=?`
-    : `INSERT INTO treatments (name, category, duration_min, price_ils, description, sort, active, days, address_id) VALUES (?,?,?,?,?,?,?,?,?)`
+    ? `UPDATE treatments SET name=?, category=?, duration_min=?, price_ils=?, description=?, sort=?, active=?, days=?, address_id=?, follow_up_id=? WHERE id=?`
+    : `INSERT INTO treatments (name, category, duration_min, price_ils, description, sort, active, days, address_id, follow_up_id) VALUES (?,?,?,?,?,?,?,?,?,?)`
   await db.prepare(sql).bind(...values, ...(t.id ? [t.id] : [])).run()
 }
 

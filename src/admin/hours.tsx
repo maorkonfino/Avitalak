@@ -68,17 +68,18 @@ async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}
         <p class="muted">כל טיפול נקבע רק בשעות של הכתובת שלו. יום בלי שעות הוא יום סגור. השורה השנייה היא לשעות אחרי הפסקה.</p>
         <button>שמירת השעות</button>
       </form>
-      <h2>חופשה או שעות מיוחדות</h2>
+      <h2>חופשה, יום עבודה נוסף או שעות מיוחדות</h2>
+      <p class="muted">לפתוח יום שסגור בדרך כלל: בוחרים תאריך, "פתוח", כתובת ושעות. ביום רגיל, השעות האלה מחליפות את השעות הקבועות.</p>
       <form method="post" action="/admin/hours/override" class="card-form pairs">
         <label>מתאריך<input type="date" name="date" min={today} required /></label>
         <label>עד תאריך (לא חובה)<input type="date" name="to" min={today} /></label>
         <label>סוג
           <select name="kind">
             <option value="closed">סגור</option>
-            <option value="open">פתוח בשעות אחרות</option>
+            <option value="open">פתוח (יום נוסף או שעות אחרות)</option>
           </select>
         </label>
-        <label>כתובת (לשעות אחרות)
+        <label>כתובת (כשפתוח)
           <select name="address">{clinics.map((x) => <option value={String(x.id)}>{short(x.text)}</option>)}</select>
         </label>
         <label>משעה<TimeSelect name="start" /></label>
