@@ -75,6 +75,20 @@ const writes = () => calls.filter((c) => c.url.startsWith(EVENTS))
 const tick = () => new Promise((r) => setTimeout(r, 2))
 
 describe('appointments in her Google calendar', () => {
+  it('says in the title that the second session is still to be booked, and stops saying it once it is', async () => {
+    await env.DB.exec('UPDATE treatments SET follow_up_id = 2 WHERE id = 3')
+    const startMs = soon()
+    const id = await appointment(startMs)
+    await pushEvents(env)
+    expect(events.get(`avitalak${id}`)!.summary).toMatch(/^דנה · לקבוע המשך · /)
+
+    const client = (await env.DB.prepare('SELECT client_id FROM appointments WHERE id = ?').bind(id).first<number>('client_id'))!
+    await book(env.DB, { clientId: client, treatment: (await getTreatment(env.DB, 2))!, startMs: startMs + 30 * 24 * HOUR, gapMin: 0 })
+    await pushEvents(env)
+    expect(events.get(`avitalak${id}`)!.summary).not.toContain('לקבוע המשך')
+    await env.DB.exec('UPDATE treatments SET follow_up_id = NULL')
+  })
+
   it('writes a new appointment once, as free time so it is not read back as busy', async () => {
     const startMs = soon()
     const id = await appointment(startMs)

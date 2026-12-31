@@ -55,6 +55,15 @@ describe('reminding her to book the second session', () => {
     expect(await calendar()).not.toContain(REMINDER)
   })
 
+  it('marks the appointment in her calendar until the second is booked', async () => {
+    const at = Date.now() + 3_600_000
+    await add(1, at)
+    const marked = async () => (await (await get('/admin', owner)).text()).includes('שירה לוי · לקבוע המשך')
+    expect(await marked()).toBe(true)
+    await add(2, at + 30 * DAY)
+    expect(await marked()).toBe(false)
+  })
+
   it('is chosen per treatment, and kept when the form does not send it', async () => {
     const fields = { id: '3', name: 'הרמת גבות', category: 'brows', duration: '30', price: '240', sort: '3', active: 'on' }
     await post('/admin/treatments', { ...fields, followUp: '2' }, owner)

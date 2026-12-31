@@ -22,6 +22,17 @@ export type Appointment = {
 
 export type AppointmentWithClient = Appointment & { client_name: string; client_phone: string; client_email: string | null }
 
+/** 1 for a first session (appointments alias `a`) whose second she has yet to book, else 0. */
+export const NEEDS_FOLLOW_UP = `(a.status IN ('booked', 'done') AND a.no_follow_up = 0 AND EXISTS (
+  SELECT 1 FROM treatments t JOIN treatments next ON next.id = t.follow_up_id AND next.removed = 0
+  WHERE t.id = a.treatment_id AND NOT EXISTS (
+    SELECT 1 FROM appointments o WHERE o.client_id = a.client_id AND o.treatment_id = next.id
+      AND o.status != 'cancelled' AND o.start_ms > a.start_ms)))`
+
+/** What her calendars call an appointment. */
+export const calendarName = (a: { client_name: string; needs_follow_up?: number }) =>
+  a.needs_follow_up ? `${a.client_name} · לקבוע המשך` : a.client_name
+
 const MINUTE = 60_000
 const SELECT = `SELECT a.*, c.name AS client_name, c.phone AS client_phone, c.email AS client_email
   FROM appointments a JOIN clients c ON c.id = a.client_id`
@@ -89,11 +100,15 @@ export function getAppointment(db: D1Database, id: number): Promise<AppointmentW
 }
 
 /** Appointments overlapping the window, cancelled ones included. */
-export async function between(db: D1Database, fromMs: number, toMs: number): Promise<AppointmentWithClient[]> {
+export async function between(db: D1Database, fromMs: number, toMs: number): Promise<(AppointmentWithClient & { needs_follow_up: number })[]> {
   const { results } = await db
-    .prepare(`${SELECT} WHERE a.start_ms < ?2 AND a.end_ms > ?1 ORDER BY a.start_ms`)
+    .prepare(
+      `SELECT a.*, c.name AS client_name, c.phone AS client_phone, c.email AS client_email, ${NEEDS_FOLLOW_UP} AS needs_follow_up
+       FROM appointments a JOIN clients c ON c.id = a.client_id
+       WHERE a.start_ms < ?2 AND a.end_ms > ?1 ORDER BY a.start_ms`,
+    )
     .bind(fromMs, toMs)
-    .all<AppointmentWithClient>()
+    .all<AppointmentWithClient & { needs_follow_up: number }>()
   return results
 }
 
@@ -138,10 +153,7 @@ export async function followUps(db: D1Database, now: number, only?: number): Pro
        JOIN treatments t ON t.id = a.treatment_id
        JOIN treatments next ON next.id = t.follow_up_id AND next.removed = 0
        JOIN clients c ON c.id = a.client_id
-       WHERE a.status IN ('booked', 'done') AND a.no_follow_up = 0 AND a.start_ms < ?1 AND (?2 IS NULL OR a.id = ?2)
-         AND NOT EXISTS (
-           SELECT 1 FROM appointments o WHERE o.client_id = a.client_id AND o.treatment_id = next.id
-             AND o.status != 'cancelled' AND o.start_ms > a.start_ms)
+       WHERE ${NEEDS_FOLLOW_UP} AND a.start_ms < ?1 AND (?2 IS NULL OR a.id = ?2)
        ORDER BY a.start_ms LIMIT 20`,
     )
     // Later today counts: she can book the second while the client is still with her.
