@@ -72,7 +72,6 @@ publicPages.get('/', async (c) => {
       <section class="hero">
         <img src={photo.src('hero')} alt="" width="1200" height="800" />
         <h1>״כשהיופי טבעי לך״<br />אביטל- הקוסמת האישית שלך 💫</h1>
-        <p>אביטל אברמוב קונפינו · עלי זהב</p>
         <p class="row">
           <a class="button" href="#book">לקביעת תור</a>
           <a class="button ghost" href={waLink(CONTACT.phone, 'היי אביטל, ')}>וואטסאפ</a>

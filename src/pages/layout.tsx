@@ -68,6 +68,7 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
               <main id="content">{children}</main>
               <footer>
                 <img src="/logo.avif" alt="" width="100" height="44" />
+                <p>אביטל אברמוב קונפינו · עלי זהב</p>
                 <p><a href={`mailto:${CONTACT.email}`}>{CONTACT.email}</a></p>
                 <p><a href={`tel:${CONTACT.phone}`}>{CONTACT.phone}</a></p>
                 <p class="social">
