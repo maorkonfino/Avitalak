@@ -26,7 +26,7 @@ describe('seeded content', () => {
   })
 
   it('starts with the agreed booking settings and hours', async () => {
-    expect(await getSettings(env.DB)).toEqual({ slotStep: 15, horizonDays: 60, noticeHours: 24, gapMin: 0 })
+    expect(await getSettings(env.DB)).toEqual({ slotStep: 15, horizonDays: 60, noticeHours: 24 })
     const { weekly, overrides } = await getHours(env.DB, '2027-01-01', '2027-01-31')
     expect(weekly).toHaveLength(7)
     expect(weekly[0]).toMatchObject([{ start: 540, end: 1080 }])

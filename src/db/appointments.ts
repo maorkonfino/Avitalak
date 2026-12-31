@@ -9,6 +9,8 @@ export type Appointment = {
   treatment_name: string
   price_ils: number
   price_max_ils?: number | null
+  /** The break kept free after it, as the treatment had it when booked. */
+  buffer_min: number
   start_ms: number
   end_ms: number
   status: Status
@@ -33,36 +35,36 @@ const SELECT = `SELECT a.*, c.name AS client_name, c.phone AS client_phone, c.em
  */
 export async function book(
   db: D1Database,
-  input: { clientId: number; treatment: Treatment; startMs: number; gapMin: number; maxUpcoming?: number },
+  input: { clientId: number; treatment: Treatment; startMs: number; maxUpcoming?: number },
 ): Promise<number | null> {
-  const { clientId, treatment: t, startMs, gapMin, maxUpcoming = 0 } = input
+  const { clientId, treatment: t, startMs, maxUpcoming = 0 } = input
+  const buffer = t.buffer_min ?? 30
   const end = startMs + t.duration_min * MINUTE
-  const gap = gapMin * MINUTE
   const row = await db
     .prepare(
-      `INSERT INTO appointments (client_id, treatment_id, treatment_name, price_ils, start_ms, end_ms, created_at, updated_at, price_max_ils, address)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?10,
+      `INSERT INTO appointments (client_id, treatment_id, treatment_name, price_ils, start_ms, end_ms, created_at, updated_at, price_max_ils, buffer_min, address)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7, ?10, ?8,
          coalesce((SELECT a.text FROM treatments t JOIN addresses a ON a.id = t.address_id WHERE t.id = ?2), '')
-       WHERE NOT EXISTS (SELECT 1 FROM appointments WHERE status = 'booked' AND start_ms < ?6 + ?8 AND end_ms + ?8 > ?5)
+       WHERE NOT EXISTS (SELECT 1 FROM appointments WHERE status = 'booked' AND start_ms < ?6 + ?8 * 60000 AND end_ms + buffer_min * 60000 > ?5)
          AND (?9 = 0 OR (SELECT count(*) FROM appointments WHERE client_id = ?1 AND status = 'booked' AND start_ms > ?7) < ?9)
        RETURNING id`,
     )
-    .bind(clientId, t.id, t.name, t.price_ils, startMs, end, Date.now(), gap, maxUpcoming, t.price_max_ils ?? null)
+    .bind(clientId, t.id, t.name, t.price_ils, startMs, end, Date.now(), buffer, maxUpcoming, t.price_max_ils ?? null)
     .first<{ id: number }>()
   return row?.id ?? null
 }
 
-export async function move(db: D1Database, id: number, startMs: number, gapMin: number): Promise<boolean> {
-  const gap = gapMin * MINUTE
+export async function move(db: D1Database, id: number, startMs: number): Promise<boolean> {
   const { meta } = await db
     .prepare(
       `UPDATE appointments SET start_ms = ?2, end_ms = ?2 + (end_ms - start_ms), updated_at = ?3,
          address = coalesce((SELECT a.text FROM treatments t JOIN addresses a ON a.id = t.address_id WHERE t.id = appointments.treatment_id), address)
        WHERE id = ?1 AND status = 'booked' AND NOT EXISTS (
          SELECT 1 FROM appointments o WHERE o.id != ?1 AND o.status = 'booked'
-           AND o.start_ms < ?2 + (appointments.end_ms - appointments.start_ms) + ?4 AND o.end_ms + ?4 > ?2)`,
+           AND o.start_ms < ?2 + (appointments.end_ms - appointments.start_ms) + appointments.buffer_min * 60000
+           AND o.end_ms + o.buffer_min * 60000 > ?2)`,
     )
-    .bind(id, startMs, Date.now(), gap)
+    .bind(id, startMs, Date.now())
     .run()
   return meta.changes > 0
 }
@@ -102,7 +104,8 @@ export async function between(db: D1Database, fromMs: number, toMs: number): Pro
 export async function busyBetween(db: D1Database, fromMs: number, toMs: number, exceptId = 0, own = true) {
   const { results } = await db
     .prepare(
-      `SELECT start_ms, end_ms FROM appointments WHERE status = 'booked' AND start_ms < ?2 AND end_ms > ?1 AND id != ?3
+      `SELECT start_ms, end_ms + buffer_min * 60000 AS end_ms FROM appointments
+         WHERE status = 'booked' AND start_ms < ?2 AND end_ms + buffer_min * 60000 > ?1 AND id != ?3
        UNION ALL SELECT start_ms, end_ms FROM calendar_busy WHERE ?4 AND start_ms < ?2 AND end_ms > ?1`,
     )
     .bind(fromMs, toMs, exceptId, own ? 1 : 0)

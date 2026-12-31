@@ -31,13 +31,14 @@ function Editor({ t, categories, addresses, others }: { t?: Treatment; categorie
       </label>
       <div class="fields">
         <label>משך בדקות<input type="number" name="duration" min={5} max={600} value={String(t?.duration_min ?? 30)} required /></label>
-        <label>סדר הצגה<input type="number" name="sort" value={String(t?.sort ?? 999)} required /></label>
+        <label>הפסקה אחרי (דקות)<input type="number" name="buffer" min={0} max={240} value={String(t?.buffer_min ?? 30)} required /></label>
       </div>
       {/* Their own row, so the two ends of a range stay side by side. */}
       <div class="fields">
         <label>מחיר בש"ח<input type="number" name="price" min={0} max={100000} value={String(t?.price_ils ?? '')} required /></label>
         <label>עד מחיר (לטווח)<input type="number" name="priceMax" min={1} max={100000} value={String(t?.price_max_ils ?? '')} /></label>
       </div>
+      <label>סדר הצגה<input type="number" name="sort" value={String(t?.sort ?? 999)} required /></label>
       <label>תיאור (לא חובה)<textarea name="description" maxlength={3000}>{t?.description ?? ''}</textarea></label>
       <fieldset class="weekdays">
         <legend>ימים מסוימים בלבד (ריק = כל יום פתוח)</legend>
@@ -217,7 +218,12 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
   if (sentMax && f('priceMax') && price_max_ils === null) {
     return page(c, { adding: true, error: 'ב"עד מחיר" צריך סכום גבוה מהמחיר, או להשאיר ריק.', status: 400 })
   }
+  // Kept, like the others, when the form does not send it.
+  const sentBuffer = typeof (await c.req.parseBody()).buffer === 'string'
+  const buffer_min = sentBuffer ? integer(f('buffer'), 0, 240) : ((await getTreatment(c.env.DB, Number(f('id'))))?.buffer_min ?? 30)
+  if (buffer_min === null) return page(c, { adding: true, error: 'ההפסקה אחרי הטיפול צריכה להיות בין 0 ל-240 דקות.', status: 400 })
   await saveTreatment(c.env.DB, {
+    buffer_min,
     price_max_ils,
     follow_up_id,
     id: Number(f('id')) || undefined,

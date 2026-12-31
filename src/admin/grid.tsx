@@ -87,7 +87,7 @@ export function Grid({ days, appointments, google, weekly, overrides }: GridData
               {c.busy.map((i) => <div class="cal-item cal-busy" style={at(i)}>תפוס</div>)}
               {c.booked.map((i) => (
                 <a class={`cal-item cal-appt ${i.item.status}${i.item.confirmed_start === i.item.start_ms ? ' confirmed' : ''}`} style={at(i)} href={`/admin/appointments/${i.item.id}`}
-                  draggable="false" data-move={i.item.status === 'booked' ? String(i.item.id) : undefined} data-name={i.item.client_name}>
+                  draggable="false" data-move={i.item.status === 'booked' ? String(i.item.id) : undefined} data-name={i.item.client_name} data-buffer={String(i.item.buffer_min)}>
                   <strong>{i.item.confirmed_start === i.item.start_ms && '✓ '}{i.item.client_name}</strong>
                   <span>{toClock(i.start)} · {i.item.treatment_name}</span>
                 </a>

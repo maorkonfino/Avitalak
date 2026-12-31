@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono'
 import { listAddresses } from '../db/addresses'
 import { between } from '../db/appointments'
 import { getHours, type Override } from '../db/schedule'
+import { listTreatments } from '../db/treatments'
 import type { App } from '../env'
 import { formatHe, addDays, toLocal, toUtc } from '../lib/time'
 import { readForm, validDate } from '../pages/forms'
@@ -20,7 +21,7 @@ function ranges(days: Override[]) {
   const found: (Override & { from: string; to: string })[] = []
   for (const day of days) {
     const last = found.at(-1)
-    if (last && day.date === addDays(last.to, 1) && day.closed === last.closed && day.start === last.start && day.end === last.end && day.address === last.address) last.to = day.date
+    if (last && day.date === addDays(last.to, 1) && day.closed === last.closed && day.start === last.start && day.end === last.end && day.address === last.address && String(day.treatments) === String(last.treatments)) last.to = day.date
     else found.push({ ...day, from: day.date, to: day.date })
   }
   return found
@@ -30,6 +31,9 @@ async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}
   const today = toLocal(Date.now()).date
   const { weekly, overrides } = await getHours(c.env.DB, today, '9999-12-31')
   const clinics = await listAddresses(c.env.DB)
+  const treatments = await listTreatments(c.env.DB, { includeHidden: true })
+  const offered = treatments.filter((t) => t.active)
+  const only = (ids?: number[]) => (ids ? ` · רק: ${treatments.filter((t) => ids.includes(t.id)).map((t) => t.name).join(', ')}` : '')
   const from = c.req.query('from') ?? ''
   const to = c.req.query('to') ?? ''
   const caught = validDate(from) && validDate(to)
@@ -84,12 +88,24 @@ async function page(c: Context<App>, opts: { error?: string; status?: 400 } = {}
         </label>
         <label>משעה<TimeSelect name="start" /></label>
         <label>עד שעה<TimeSelect name="end" /></label>
+        <div class="picks">
+          <span>אילו טיפולים (כשפתוח)</span>
+          <details data-picks>
+            <summary>כל הטיפולים</summary>
+            <div>
+              <label class="check"><input type="checkbox" name="allTreatments" checked data-all />כל הטיפולים</label>
+              {offered.map((t) => (
+                <label class="check"><input type="checkbox" name={`t${t.id}`} />{t.name}{clinics.length > 1 && ` · ${short(clinics.find((x) => x.id === t.address_id)?.text ?? '')}`}</label>
+              ))}
+            </div>
+          </details>
+        </div>
         <button>הוספה</button>
       </form>
       <ul class="list closed-dates">
         {ranges(overrides).map((o) => (
           <li class="row">
-            <span>{o.from === o.to ? shortDate(o.from) : `${shortDate(o.from)} – ${shortDate(o.to)}`}: {o.closed ? 'סגור' : `פתוח ${toClock(o.start!)}–${toClock(o.end!)} · ${short(clinics.find((x) => x.id === o.address)?.text ?? '')}`}</span>
+            <span>{o.from === o.to ? shortDate(o.from) : `${shortDate(o.from)} – ${shortDate(o.to)}`}: {o.closed ? 'סגור' : `פתוח ${toClock(o.start!)}–${toClock(o.end!)} · ${short(clinics.find((x) => x.id === o.address)?.text ?? '')}${only(o.treatments)}`}</span>
             <form method="post" action="/admin/hours/override/remove">
               <input type="hidden" name="from" value={o.from} />
               <input type="hidden" name="to" value={o.to} />
@@ -148,14 +164,18 @@ hoursAdmin.post('/admin/hours/override', async (c) => {
   if (!closed && (start === null || end === null || end <= start)) return page(c, { error: 'לשעות מיוחדות צריך שעת התחלה ושעת סיום.', status: 400 })
   const clinics = await listAddresses(c.env.DB)
   const clinic = clinics.find((x) => String(x.id) === f('address')) ?? clinics[0]!
+  // Nothing ticked means all of them.
+  const chosen = closed ? [] : (await listTreatments(c.env.DB)).filter((t) => f(`t${t.id}`) === 'on')
+  const elsewhere = chosen.find((t) => t.address_id !== clinic.id)
+  if (elsewhere) return page(c, { error: `${elsewhere.name} ניתן בכתובת אחרת מזו שבחרת. שום דבר לא נשמר.`, status: 400 })
   const dates: string[] = []
   for (let d = date; d <= to; d = addDays(d, 1)) dates.push(d)
   const json = JSON.stringify(dates)
   await c.env.DB.batch([
     // A new entry replaces whatever was set for those days.
     c.env.DB.prepare('DELETE FROM overrides WHERE date IN (SELECT value FROM json_each(?))').bind(json),
-    c.env.DB.prepare('INSERT INTO overrides (date, closed, start_min, end_min, address_id) SELECT value, ?2, ?3, ?4, ?5 FROM json_each(?1)')
-      .bind(json, closed ? 1 : 0, closed ? null : start, closed ? null : end, closed ? null : clinic.id),
+    c.env.DB.prepare('INSERT INTO overrides (date, closed, start_min, end_min, address_id, treatments) SELECT value, ?2, ?3, ?4, ?5, ?6 FROM json_each(?1)')
+      .bind(json, closed ? 1 : 0, closed ? null : start, closed ? null : end, closed ? null : clinic.id, chosen.map((t) => t.id).join(',') || null),
   ])
   return c.redirect(closed ? `/admin/hours?saved=1&from=${date}&to=${to}` : '/admin/hours?saved=1')
 })

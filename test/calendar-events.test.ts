@@ -68,7 +68,7 @@ const soon = () => Math.ceil(Date.now() / HOUR) * HOUR + 48 * HOUR
 
 async function appointment(startMs = soon()) {
   const client = await createClient(env.DB, { name: 'דנה', phone: '050-1234567' })
-  return (await book(env.DB, { clientId: client.id, treatment: (await getTreatment(env.DB, 3))!, startMs, gapMin: 0 }))!
+  return (await book(env.DB, { clientId: client.id, treatment: (await getTreatment(env.DB, 3))!, startMs }))!
 }
 const writes = () => calls.filter((c) => c.url.startsWith(EVENTS))
 /** Changes in the same millisecond as the push would look already sent. */
@@ -94,7 +94,7 @@ describe('appointments in her Google calendar', () => {
     const id = await appointment()
     await pushEvents(env)
     await tick()
-    await move(env.DB, id, soon() + 24 * HOUR, 0)
+    await move(env.DB, id, soon() + 24 * HOUR)
     await pushEvents(env)
     expect(events.size).toBe(1)
     expect(Date.parse(events.get(`avitalak${id}`)!.start.dateTime)).toBe(soon() + 24 * HOUR)

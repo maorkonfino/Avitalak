@@ -14,7 +14,7 @@ beforeAll(async () => {
   owner = await signIn('owner@example.com')
   await env.DB.prepare('UPDATE treatments SET name = ? WHERE id = 3').bind(NAME).run()
   const client = await createClient(env.DB, { name: 'דנה', phone: '0501234567' })
-  appointment = (await book(env.DB, { clientId: client.id, treatment: (await getTreatment(env.DB, 3))!, startMs: Date.now() + 100 * 3_600_000, gapMin: 0 }))!
+  appointment = (await book(env.DB, { clientId: client.id, treatment: (await getTreatment(env.DB, 3))!, startMs: Date.now() + 100 * 3_600_000 }))!
   await env.DB.prepare("INSERT INTO waitlist (client_id, treatment_id, date, created_at) VALUES (?, 3, '2099-01-01', 0)").bind(client.id).run()
 })
 

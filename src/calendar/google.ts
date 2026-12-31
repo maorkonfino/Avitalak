@@ -101,11 +101,10 @@ export async function syncBusy(env: Env, now: number): Promise<void> {
  * Asks Google right before a booking, for events added since the last sync.
  * If Google cannot be reached the answer is no: the last copy has already been checked.
  */
-export async function takenInCalendar(env: Env, startMs: number, endMs: number, gapMin: number): Promise<boolean> {
+export async function takenInCalendar(env: Env, startMs: number, endMs: number): Promise<boolean> {
   if (!calendarConnected(env)) return false
-  const gap = gapMin * 60_000
   try {
-    if (!(await fetchBusy(env, startMs - gap, endMs + gap)).length) return false
+    if (!(await fetchBusy(env, startMs, endMs)).length) return false
   } catch (error) {
     console.error('calendar check failed', error)
     return false

@@ -53,7 +53,7 @@ describe('asking a signed-in client about promotions', () => {
     const t = (await getTreatment(env.DB, 3))!
     const day = addDays(toLocal(Date.now()).date, 3)
     const [date, slots] = [...(await openSlots(env.DB, t, day, addDays(day, 14), Date.now()))][0]!
-    const appt = await book(env.DB, { clientId: id, treatment: t, startMs: slots[0]!, gapMin: 0, maxUpcoming: 4 })
+    const appt = await book(env.DB, { clientId: id, treatment: t, startMs: slots[0]!, maxUpcoming: 4 })
     await notify(env, 'booked', appt!, false)
     await env.DB.prepare('UPDATE appointments SET updated_at = 0').run()
     await queueReminders(env, toUtc(addDays(date, -1), 12 * 60))

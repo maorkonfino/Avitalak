@@ -55,7 +55,7 @@ describe('clients', () => {
   })
   it('deletes a client and their records on request', async () => {
     const c = await upsertClientByEmail(env.DB, { email: 'a@x.com', name: 'A', phone: '0501111111' })
-    await book(env.DB, { clientId: c.id, treatment: (await getTreatment(env.DB, 3))!, startMs: Date.now() + 86_400_000, gapMin: 0 })
+    await book(env.DB, { clientId: c.id, treatment: (await getTreatment(env.DB, 3))!, startMs: Date.now() + 86_400_000 })
     await post(`/admin/clients/${c.id}/delete`, {}, owner)
     expect(await clients()).toEqual([])
   })
@@ -94,10 +94,10 @@ describe('messages', () => {
 
 describe('system', () => {
   it('saves settings within limits', async () => {
-    await post('/admin/settings', { slotStep: '30', horizonDays: '90', noticeHours: '2', gapMin: '10' }, owner)
-    expect(await getSettings(env.DB)).toEqual({ slotStep: 30, horizonDays: 90, noticeHours: 2, gapMin: 10 })
-    expect((await post('/admin/settings', { slotStep: '0', horizonDays: '90', noticeHours: '2', gapMin: '10' }, owner)).status).toBe(400)
-    await post('/admin/settings', { slotStep: '15', horizonDays: '60', noticeHours: '12', gapMin: '0' }, owner)
+    await post('/admin/settings', { slotStep: '30', horizonDays: '90', noticeHours: '2' }, owner)
+    expect(await getSettings(env.DB)).toEqual({ slotStep: 30, horizonDays: 90, noticeHours: 2 })
+    expect((await post('/admin/settings', { slotStep: '0', horizonDays: '90', noticeHours: '2' }, owner)).status).toBe(400)
+    await post('/admin/settings', { slotStep: '15', horizonDays: '60', noticeHours: '12' }, owner)
   })
   it('gives the owner a backup without sign-in data', async () => {
     await createClient(env.DB, { name: 'Dana', phone: '1' })

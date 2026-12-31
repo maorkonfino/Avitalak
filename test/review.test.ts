@@ -122,7 +122,7 @@ describe('marking attendance', () => {
   const current = async () => (await env.DB.prepare('SELECT status FROM appointments WHERE id = ?').bind(id).first<{ status: string }>())!.status
   const add = async (startMs: number) => {
     const client = await createClient(env.DB, { name: 'N', phone: '0501111111' })
-    return (await book(env.DB, { clientId: client.id, treatment, startMs, gapMin: 0 }))!
+    return (await book(env.DB, { clientId: client.id, treatment, startMs }))!
   }
   beforeEach(async () => {
     owner = await signIn('owner@example.com')

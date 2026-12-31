@@ -43,3 +43,15 @@
   for (const name of once) url.searchParams.delete(name)
   history.replaceState(history.state, '', url)
 })()
+
+// A list of tick boxes that drops down, where "all" and particular ones exclude each other.
+document.addEventListener('change', (e) => {
+  const list = e.target.closest?.('[data-picks]')
+  if (!list) return
+  const all = list.querySelector('[data-all]')
+  const each = [...list.querySelectorAll('input[type=checkbox]:not([data-all])')]
+  if (e.target === all) for (const box of each) box.checked = false
+  const chosen = each.filter((box) => box.checked).length
+  all.checked = chosen === 0
+  list.querySelector('summary').textContent = chosen === 0 ? 'כל הטיפולים' : chosen === 1 ? 'טיפול אחד' : `${chosen} טיפולים`
+})

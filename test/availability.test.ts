@@ -15,7 +15,7 @@ const input = (over: Partial<SlotInput> = {}): SlotInput => ({
   weekly: hours([9, 12]),
   overrides: [],
   busy: [],
-  settings: { slotStep: 15, horizonDays: 60, noticeHours: 12, gapMin: 0 },
+  settings: { slotStep: 15, horizonDays: 60, noticeHours: 12 },
   now: at(9, 0, '2027-01-01'),
   ...over,
 })
@@ -36,9 +36,9 @@ describe('slotsFor', () => {
     const got = clock(slotsFor(input({ durationMin: 60, busy: booked })))
     expect(got).toEqual(['09:00', '10:30', '10:45', '11:00'])
   })
-  it('keeps the gap around bookings', () => {
-    const got = clock(slotsFor(input({ busy: booked, settings: { ...input().settings, gapMin: 15 } })))
-    expect(got).toEqual(['10:45', '11:00'])
+  it('leaves room for its own break before what is booked', () => {
+    const got = clock(slotsFor(input({ busy: booked, durationMin: 30, bufferMin: 30 })))
+    expect(got).toEqual(['09:00', '10:30', '10:45', '11:00', '11:15', '11:30'])
   })
   it('never spans a break', () => {
     const got = clock(slotsFor(input({ weekly: hours([9, 10], [11, 12]) })))

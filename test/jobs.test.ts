@@ -17,7 +17,7 @@ beforeEach(async () => {
   clientId = (await upsertClientByEmail(env.DB, { email: 'a@x.com', name: 'A', phone: '0501111111' })).id
 })
 const add = async (startMs: number, id = clientId) =>
-  (await book(env.DB, { clientId: id, treatment: (await getTreatment(env.DB, 3))!, startMs, gapMin: 0 }))!
+  (await book(env.DB, { clientId: id, treatment: (await getTreatment(env.DB, 3))!, startMs }))!
 
 describe('reminders', () => {
   it('go out from 10:00 the day before, once', async () => {
@@ -38,7 +38,7 @@ describe('reminders', () => {
   it('are sent again for a new time', async () => {
     const id = await add(tomorrow(9))
     await queueReminders(env, today(10))
-    await move(env.DB, id, tomorrow(14), 0)
+    await move(env.DB, id, tomorrow(14))
     await queueReminders(env, today(10, 5))
     expect(await mails()).toHaveLength(2)
   })
@@ -99,7 +99,7 @@ describe('the evening list of second sessions to book', () => {
     expect(mail!.body).toContain('10.01.2027')
     await queueFollowUps(env, tomorrow(22))
     expect(await list()).toHaveLength(2)
-    await book(env.DB, { clientId, treatment: (await getTreatment(env.DB, 2))!, startMs: toUtc('2027-02-14', 600), gapMin: 0 })
+    await book(env.DB, { clientId, treatment: (await getTreatment(env.DB, 2))!, startMs: toUtc('2027-02-14', 600) })
     await queueFollowUps(env, toUtc('2027-01-12', 22 * 60))
     expect(await list()).toHaveLength(2)
   })

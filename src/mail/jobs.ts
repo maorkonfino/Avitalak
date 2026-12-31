@@ -47,8 +47,10 @@ export async function notify(env: Env, kind: keyof typeof EVENTS, apptId: number
  * fits over it, at the part of the day they asked for. The email names that start time.
  * The number of queries does not grow with the waiting list (the free plan allows 50 a request).
  */
-export async function onFreed(env: Env, freed: { start_ms: number; end_ms: number }): Promise<void> {
-  const { start_ms: startMs, end_ms: endMs } = freed
+export async function onFreed(env: Env, freed: { start_ms: number; end_ms: number; buffer_min?: number }): Promise<void> {
+  const { start_ms: startMs } = freed
+  // Its break is freed along with it.
+  const endMs = freed.end_ms + (freed.buffer_min ?? 0) * 60_000
   const now = Date.now()
   if (startMs <= now) return
   const { date } = toLocal(startMs)
@@ -70,7 +72,7 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
   for (const w of results) {
     // A start that runs into the freed time was blocked until now.
     const opened = (fits.get(slotKey(w)) ?? []).filter(
-      (s) => s < endMs && s + w.duration_min * 60_000 > startMs && inPart(s, w.part),
+      (s) => s < endMs && s + (w.duration_min + (w.buffer_min ?? 0)) * 60_000 > startMs && inPart(s, w.part),
     )
     if (!opened.length || mails.has(w.client_id)) continue
     const when = formatHe(opened.includes(startMs) ? startMs : opened[0]!)

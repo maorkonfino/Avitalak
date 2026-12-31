@@ -16,16 +16,15 @@ beforeEach(async () => {
   clientId = (await createClient(env.DB, { name: 'Dana', phone: '050' })).id
 })
 
-const reserve = (startMs: number, gapMin = 0) => book(env.DB, { clientId, treatment, startMs, gapMin })
+const reserve = (startMs: number) => book(env.DB, { clientId, treatment, startMs })
 
 describe('appointments', () => {
   it('gives a contested slot to exactly one booking', async () => {
     const ids = await Promise.all([reserve(at(10)), reserve(at(10))])
     expect(ids.filter((id) => id !== null)).toHaveLength(1)
   })
-  it('allows back-to-back bookings, unless a gap is required', async () => {
+  it('allows back-to-back bookings when there is no break after the treatment', async () => {
     expect(await reserve(at(10))).not.toBeNull()
-    expect(await reserve(at(10, 30), 15)).toBeNull()
     expect(await reserve(at(10, 30))).not.toBeNull()
   })
   it('frees a cancelled slot', async () => {
@@ -36,12 +35,12 @@ describe('appointments', () => {
   it('refuses to move onto another booking and leaves it unchanged', async () => {
     await reserve(at(10))
     const id = (await reserve(at(11)))!
-    expect(await move(env.DB, id, at(10, 15), 0)).toBe(false)
+    expect(await move(env.DB, id, at(10, 15))).toBe(false)
     expect((await forClient(env.DB, clientId)).find((a) => a.id === id)?.start_ms).toBe(at(11))
   })
   it('moves onto a time overlapping only itself', async () => {
     const id = (await reserve(at(10)))!
-    expect(await move(env.DB, id, at(10, 15), 0)).toBe(true)
+    expect(await move(env.DB, id, at(10, 15))).toBe(true)
     const [a] = await forClient(env.DB, clientId)
     expect([a!.start_ms, a!.end_ms]).toEqual([at(10, 15), at(10, 45)])
   })

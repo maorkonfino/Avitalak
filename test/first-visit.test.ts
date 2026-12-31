@@ -63,7 +63,7 @@ describe('the first visit to a category takes longer', () => {
   it('does not ask, or add time, once the site has a visit of theirs in the category', async () => {
     const cookie = await signIn('dana@x.com')
     const client = await createClient(env.DB, { name: 'דנה', phone: '0501234567', email: 'dana@x.com' })
-    await book(env.DB, { clientId: client.id, treatment, startMs: toUtc('2026-01-05', 600), gapMin: 0 })
+    await book(env.DB, { clientId: client.id, treatment, startMs: toUtc('2026-01-05', 600) })
     expect(await page('/book/3', cookie)).not.toContain(QUESTION)
     await post('/book/3/details', details(slots[0]!, { first: '1' }), cookie)
     expect((await booked()).sort()).toEqual([treatment.duration_min, treatment.duration_min])

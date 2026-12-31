@@ -237,7 +237,7 @@ account.get('/account/:id/move', requireUser, async (c) => {
   const today = toLocal(now).date
   const { horizonDays } = await getSettings(c.env.DB)
   const duration_min = (a.end_ms - a.start_ms) / 60_000
-  const open = await openSlots(c.env.DB, { ...t, duration_min }, today, addDays(today, horizonDays), now, { exceptId: a.id })
+  const open = await openSlots(c.env.DB, { ...t, duration_min, buffer_min: a.buffer_min }, today, addDays(today, horizonDays), now, { exceptId: a.id })
   const asked = c.req.query('date') ?? ''
   const date = open.has(asked) ? asked : (open.keys().next().value ?? today)
   return c.html(
@@ -264,11 +264,10 @@ account.post('/account/:id/move', requireUser, async (c) => {
   const start = Number(f('start'))
   const t = (await getTreatment(c.env.DB, a.treatment_id))!
   const duration_min = (a.end_ms - a.start_ms) / 60_000
-  const { gapMin } = await getSettings(c.env.DB)
   if (
-    !(await isOpen(c.env.DB, { ...t, duration_min }, start, now, a.id)) ||
-    (await takenInCalendar(c.env, start, start + duration_min * 60_000, gapMin)) ||
-    !(await move(c.env.DB, a.id, start, gapMin))
+    !(await isOpen(c.env.DB, { ...t, duration_min, buffer_min: a.buffer_min }, start, now, a.id)) ||
+    (await takenInCalendar(c.env, start, start + (duration_min + a.buffer_min) * 60_000)) ||
+    !(await move(c.env.DB, a.id, start))
   ) {
     return c.redirect(`/account/${a.id}/move?taken=1`)
   }

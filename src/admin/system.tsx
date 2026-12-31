@@ -16,7 +16,6 @@ const FIELDS = [
   { key: 'slotStep', label: 'מרווח בין שעות מוצעות (דקות)', min: 5, max: 60 },
   { key: 'horizonDays', label: 'כמה ימים קדימה אפשר לקבוע', min: 1, max: 365 },
   { key: 'noticeHours', label: 'לקוחות קובעות לפחות כמה שעות מראש', min: 0, max: 168 },
-  { key: 'gapMin', label: 'הפסקה בין תורים (דקות)', min: 0, max: 120 },
 ] as const
 
 async function settingsPage(c: Context<App>, error?: string, status: 200 | 400 = 200) {

@@ -51,6 +51,8 @@ export type Treatment = {
   price_ils: number
   /** The upper end when the price is a range. */
   price_max_ils?: number | null
+  /** The break she needs after it, in minutes. */
+  buffer_min?: number
   description: string
   sort: number
   active: number
@@ -72,10 +74,10 @@ export function getTreatment(db: D1Database, id: number): Promise<Treatment | nu
 }
 
 export async function saveTreatment(db: D1Database, t: Omit<Treatment, 'id'> & { id?: number }): Promise<void> {
-  const values = [t.name, t.category, t.duration_min, t.price_ils, t.description, t.sort, t.active, t.days, t.address_id, t.follow_up_id ?? null, t.price_max_ils ?? null]
+  const values = [t.name, t.category, t.duration_min, t.price_ils, t.description, t.sort, t.active, t.days, t.address_id, t.follow_up_id ?? null, t.price_max_ils ?? null, t.buffer_min ?? 30]
   const sql = t.id
-    ? `UPDATE treatments SET name=?, category=?, duration_min=?, price_ils=?, description=?, sort=?, active=?, days=?, address_id=?, follow_up_id=?, price_max_ils=? WHERE id=?`
-    : `INSERT INTO treatments (name, category, duration_min, price_ils, description, sort, active, days, address_id, follow_up_id, price_max_ils) VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+    ? `UPDATE treatments SET name=?, category=?, duration_min=?, price_ils=?, description=?, sort=?, active=?, days=?, address_id=?, follow_up_id=?, price_max_ils=?, buffer_min=? WHERE id=?`
+    : `INSERT INTO treatments (name, category, duration_min, price_ils, description, sort, active, days, address_id, follow_up_id, price_max_ils, buffer_min) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
   await db.prepare(sql).bind(...values, ...(t.id ? [t.id] : [])).run()
 }
 

@@ -17,7 +17,7 @@ const confirmed = () => env.DB.prepare('SELECT confirmed_start IS start_ms AS ye
 beforeEach(async () => {
   await wipe()
   const client = await createClient(env.DB, { name: 'דנה', phone: '0501234567', email: 'dana@x.com' })
-  id = (await book(env.DB, { clientId: client.id, treatment: (await getTreatment(env.DB, 3))!, startMs: toUtc(tomorrow(), 600), gapMin: 0 }))!
+  id = (await book(env.DB, { clientId: client.id, treatment: (await getTreatment(env.DB, 3))!, startMs: toUtc(tomorrow(), 600) }))!
   await env.DB.prepare('UPDATE appointments SET updated_at = 0 WHERE id = ?').bind(id).run()
   await queueReminders(env, toUtc(toLocal(Date.now()).date, 660))
   path = new URL((await mails())[0]!.body.match(/https?:\/\/\S+\/confirm\/\S+/)![0]).pathname
@@ -40,9 +40,9 @@ describe('approving arrival from the reminder', () => {
   })
 
   it('no longer counts after the appointment moves or is cancelled', async () => {
-    await move(env.DB, id, toUtc(tomorrow(), 840), 0)
+    await move(env.DB, id, toUtc(tomorrow(), 840))
     expect((await get(path)).status).toBe(404)
-    await move(env.DB, id, toUtc(tomorrow(), 600), 0)
+    await move(env.DB, id, toUtc(tomorrow(), 600))
     await setStatus(env.DB, id, 'cancelled')
     expect((await get(path)).status).toBe(404)
   })

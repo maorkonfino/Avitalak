@@ -53,11 +53,12 @@
     const { item, ghost, marker, line, tip, body, top } = drag
     const from = first + top
     const end = top + ghost.offsetHeight
-    // Only booked ones are in the way; the server has the last word, with the gap she keeps between clients.
+    // Only booked ones are in the way, each with the break after it; the server has the last word.
+    const rest = Number(item.dataset.buffer) || 0
     drag.clash = [...body.querySelectorAll('[data-move]')].some((other) => {
       if (other === item || other === ghost || other.dataset.move === item.dataset.move) return false
       const at = parseFloat(other.style.top)
-      return top < at + parseFloat(other.style.height) && end > at
+      return top < at + parseFloat(other.style.height) + (Number(other.dataset.buffer) || 0) && end + rest > at
     })
     const y = body.getBoundingClientRect().top - calendar.getBoundingClientRect().top + top
     marker.style.top = line.style.top = `${y}px`

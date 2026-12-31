@@ -41,7 +41,7 @@ describe('a price that is a range', () => {
     expect(await page('/')).toContain(RANGE)
     expect(await page('/book/3')).toContain(RANGE)
     const client = await createClient(env.DB, { name: 'דנה', phone: '0501234567', email: 'dana@x.com' })
-    const id = (await book(env.DB, { clientId: client.id, treatment: (await getTreatment(env.DB, 3))!, startMs: Date.now() + 3 * 86_400_000, gapMin: 0 }))!
+    const id = (await book(env.DB, { clientId: client.id, treatment: (await getTreatment(env.DB, 3))!, startMs: Date.now() + 3 * 86_400_000 }))!
     await notify(env, 'booked', id, false)
     expect((await mails("to_email = 'dana@x.com'"))[0]!.body).toContain(RANGE)
     expect(await page('/account', await signIn('dana@x.com'))).toContain(RANGE)

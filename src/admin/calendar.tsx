@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono'
 import { firstVisitMinutes, longer } from '../db/first-visit'
 import { between, book, followUps, getAppointment, move, reopen, setStatus } from '../db/appointments'
 import { createClient, getClientByEmail, normalizeEmail, type Client } from '../db/clients'
-import { getHours, getSettings } from '../db/schedule'
+import { getHours } from '../db/schedule'
 import { getTreatment, listTreatments } from '../db/treatments'
 import type { App } from '../env'
 import { duration, waLink, priceOf } from '../lib/text'
@@ -180,13 +180,11 @@ calendar.post('/admin/appointments', async (c) => {
     return newPage(c, q, 'חסרים פרטים או שאחד מהם לא תקין.', 400)
   }
   const client = await findOrCreateClient(c.env.DB, d)
-  const { gapMin } = await getSettings(c.env.DB)
   const id = await book(c.env.DB, {
     clientId: client.id,
     // The box does nothing for a category that takes no longer the first time.
     treatment: q.firstVisit === 'on' ? longer(t, await firstVisitMinutes(c.env.DB, t)) : t,
     startMs: toUtc(q.date, minutes),
-    gapMin,
   })
   if (!id) return newPage(c, q, TAKEN, 409)
   await notify(c.env, 'booked', id, false)
@@ -260,8 +258,7 @@ calendar.post('/admin/appointments/:id/move', async (c) => {
   const minutes = toMinutes(f('time'))
   if (!validDate(f('date')) || minutes === null) return detail(c, 'תאריך או שעה לא תקינים.', 409)
   const start = toUtc(f('date'), minutes)
-  const { gapMin } = await getSettings(c.env.DB)
-  if (!(await move(c.env.DB, a.id, start, gapMin))) return detail(c, TAKEN, 409)
+  if (!(await move(c.env.DB, a.id, start))) return detail(c, TAKEN, 409)
   await notify(c.env, 'moved', a.id, false)
   await onFreed(c.env, a)
   sendSoon(c)

@@ -2,7 +2,6 @@ import { Hono, type Context } from 'hono'
 import { takenInCalendar } from '../calendar/google'
 import { book } from '../db/appointments'
 import { matchTimes } from '../db/open'
-import { getSettings } from '../db/schedule'
 import type { Treatment } from '../db/treatments'
 import type { App } from '../env'
 import { waLink } from '../lib/text'
@@ -91,11 +90,10 @@ waitlistAdmin.post('/admin/waitlist/:id/book', async (c) => {
   if (!entry) return c.notFound()
   const start = Number((await readForm(c))('start'))
   const [open] = await matchTimes(c.env.DB, [wants(entry)], Date.now(), Infinity)
-  const { gapMin } = await getSettings(c.env.DB)
-  if (!open!.includes(start) || (await takenInCalendar(c.env, start, start + entry.duration_min * 60_000, gapMin))) {
+  if (!open!.includes(start) || (await takenInCalendar(c.env, start, start + (entry.duration_min + (entry.buffer_min ?? 0)) * 60_000))) {
     return page(c, GONE, 409)
   }
-  const appointment = await book(c.env.DB, { clientId: entry.client_id, treatment: entry, startMs: start, gapMin })
+  const appointment = await book(c.env.DB, { clientId: entry.client_id, treatment: entry, startMs: start })
   if (!appointment) return page(c, GONE, 409)
   await c.env.DB.prepare('DELETE FROM waitlist WHERE id = ?').bind(id).run()
   await notify(c.env, 'booked', appointment, false)

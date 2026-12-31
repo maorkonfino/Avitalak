@@ -190,11 +190,10 @@ async function complete(c: Context<App>, base: Treatment, d: Details) {
   const t = v.treatment
   if (await tooManyChanges(c.env.DB, d.email)) return picker(c, base, { error: BUSY_DAY, first: v.first })
   if (!(await isOpen(c.env.DB, t, d.start, Date.now()))) return picker(c, base, { error: TAKEN, date: toLocal(d.start).date, first: v.first })
-  const { gapMin } = await getSettings(c.env.DB)
-  if (await takenInCalendar(c.env, d.start, d.start + t.duration_min * 60_000, gapMin)) {
+  if (await takenInCalendar(c.env, d.start, d.start + (t.duration_min + (t.buffer_min ?? 0)) * 60_000)) {
     return picker(c, base, { error: TAKEN, date: toLocal(d.start).date, first: v.first })
   }
-  const id = await book(c.env.DB, { clientId: client.id, treatment: t, startMs: d.start, gapMin, maxUpcoming: MAX_UPCOMING })
+  const id = await book(c.env.DB, { clientId: client.id, treatment: t, startMs: d.start, maxUpcoming: MAX_UPCOMING })
   if (!id) {
     const free = await isOpen(c.env.DB, t, d.start, Date.now())
     return picker(c, base, { error: free ? TOO_MANY : TAKEN, date: toLocal(d.start).date, first: v.first })

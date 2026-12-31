@@ -55,7 +55,7 @@ describe('booking', () => {
     await post('/book/3/details', details(slots[0]!))
     const code = await codeFor('dana@x.com')
     const other = await createClient(env.DB, { name: 'אחרת', phone: '052' })
-    await book(env.DB, { clientId: other.id, treatment, startMs: slots[0]!, gapMin: 0 })
+    await book(env.DB, { clientId: other.id, treatment, startMs: slots[0]! })
     const res = await post('/book/3/confirm', { ...details(slots[0]!), code })
     expect(await res.text()).toContain('כבר לא פנויה')
     expect(await count()).toBe(1)
@@ -110,7 +110,7 @@ describe('my account', () => {
   })
   it('refuses a late cancellation and explains why', async () => {
     const client = await upsertClientByEmail(env.DB, { email: 'dana@x.com', name: 'D', phone: '0501234567' })
-    const id = (await book(env.DB, { clientId: client.id, treatment, startMs: Date.now() + 23 * 3_600_000, gapMin: 0 }))!
+    const id = (await book(env.DB, { clientId: client.id, treatment, startMs: Date.now() + 23 * 3_600_000 }))!
     const cookie = await signIn('dana@x.com')
     const res = await post(`/account/${id}/cancel`, {}, cookie)
     expect(res.status).toBe(400)
