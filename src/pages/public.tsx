@@ -71,7 +71,7 @@ publicPages.get('/', async (c) => {
     <Layout title="דף בית" user={c.get('user')}>
       <section class="hero">
         <img src={photo.src('hero')} alt="" width="1200" height="800" />
-        <h1>גבות, ריסים וציפורניים במראה טבעי</h1>
+        <h1>״כשהיופי טבעי לך״<br />אביטל- הקוסמת האישית שלך 💫</h1>
         <p>אביטל אברמוב קונפינו · עלי זהב</p>
         <p class="row">
           <a class="button" href="#book">לקביעת תור</a>

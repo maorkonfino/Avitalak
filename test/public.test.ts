@@ -39,7 +39,7 @@ describe('public pages', () => {
   })
   it('opens with a headline and buttons to book and to WhatsApp', async () => {
     const hero = (await page('/')).html.match(/<section class="hero">.*?<\/section>/s)![0]
-    expect(hero).toContain('במראה טבעי')
+    expect(hero).toContain('<h1>״כשהיופי טבעי לך״<br/>אביטל- הקוסמת האישית שלך 💫</h1>')
     expect(hero).toContain('href="#book"')
     expect(hero).toContain('https://wa.me/972546714655')
   })
