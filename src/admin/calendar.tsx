@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono'
+import { firstVisitMinutes, longer } from '../db/first-visit'
 import { between, book, followUps, getAppointment, move, reopen, setStatus } from '../db/appointments'
 import { createClient, getClientByEmail, normalizeEmail, type Client } from '../db/clients'
 import { getHours, getSettings } from '../db/schedule'
@@ -104,7 +105,7 @@ calendar.get('/admin', async (c) => {
   )
 })
 
-async function newPage(c: Context<App>, q: { treatment?: string; date?: string; time?: string; name?: string; phone?: string; email?: string }, error?: string, status: 200 | 400 | 409 = 200) {
+async function newPage(c: Context<App>, q: { treatment?: string; date?: string; time?: string; name?: string; phone?: string; email?: string; firstVisit?: string }, error?: string, status: 200 | 400 | 409 = 200) {
   const treatments = await listTreatments(c.env.DB, { includeHidden: true })
   const date = q.date && validDate(q.date) ? q.date : toLocal(Date.now()).date
   return c.html(
@@ -120,6 +121,7 @@ async function newPage(c: Context<App>, q: { treatment?: string; date?: string; 
             {treatments.map((x) => <option value={String(x.id)} selected={String(x.id) === q.treatment}>{x.name} · {duration(x.duration_min)}</option>)}
           </select>
         </label>
+        <label class="check"><input type="checkbox" name="firstVisit" checked={q.firstVisit === 'on'} />פעם ראשונה בטיפול פנים (תוספת 30 דקות)</label>
         <label>שם<input name="name" value={q.name ?? ''} required maxlength={80} /></label>
         <label>טלפון<input name="phone" type="tel" value={q.phone ?? ''} required /></label>
         <label>דוא"ל (לא חובה)<input name="email" type="email" value={q.email ?? ''} /></label>
@@ -170,7 +172,7 @@ async function findOrCreateClient(db: D1Database, d: { name: string; phone: stri
 
 calendar.post('/admin/appointments', async (c) => {
   const f = await readForm(c)
-  const q = { treatment: f('treatment'), date: f('date'), time: f('time'), name: f('name'), phone: f('phone'), email: f('email') }
+  const q = { treatment: f('treatment'), date: f('date'), time: f('time'), name: f('name'), phone: f('phone'), email: f('email'), firstVisit: f('firstVisit') }
   const t = await getTreatment(c.env.DB, Number(q.treatment))
   const minutes = toMinutes(f('time'))
   const d = { name: f('name'), phone: f('phone'), email: normalizeEmail(f('email')) }
@@ -179,7 +181,13 @@ calendar.post('/admin/appointments', async (c) => {
   }
   const client = await findOrCreateClient(c.env.DB, d)
   const { gapMin } = await getSettings(c.env.DB)
-  const id = await book(c.env.DB, { clientId: client.id, treatment: t, startMs: toUtc(q.date, minutes), gapMin })
+  const id = await book(c.env.DB, {
+    clientId: client.id,
+    // The box does nothing for a category that takes no longer the first time.
+    treatment: q.firstVisit === 'on' ? longer(t, await firstVisitMinutes(c.env.DB, t)) : t,
+    startMs: toUtc(q.date, minutes),
+    gapMin,
+  })
   if (!id) return newPage(c, q, TAKEN, 409)
   await notify(c.env, 'booked', id, false)
   sendSoon(c)

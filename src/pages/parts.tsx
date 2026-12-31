@@ -8,7 +8,8 @@ export const clock = (ms: number) => {
 }
 
 /** A strip of the days with free times, then the times of the chosen day. */
-export function SlotPicker({ open, date, href, action, method, submit }: {
+export function SlotPicker({ open, date, href, action, method, submit, hidden = {} }: {
+  hidden?: Record<string, string>
   open: Map<string, number[]>
   date: string
   href: (date: string) => string
@@ -28,6 +29,7 @@ export function SlotPicker({ open, date, href, action, method, submit }: {
         ))}
       </nav>
       <form method={method} action={action}>
+        {Object.entries(hidden).map(([name, value]) => <input type="hidden" name={name} value={value} />)}
         <fieldset class="slots">
           <legend class="sr">בחירת שעה</legend>
           {times.map((ms) => (

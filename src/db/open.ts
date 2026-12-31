@@ -35,16 +35,19 @@ export async function openSlots(
   return result
 }
 
-/** The free times on `date` of those treatments that have any; four queries however many are asked about. */
-export async function openSlotsFor(db: D1Database, treatments: Treatment[], date: string, now: number): Promise<Map<number, number[]>> {
+/** The same treatment can be asked about at two lengths, a first visit's and the usual one. */
+export const slotKey = (t: Treatment) => `${t.id}:${t.duration_min}`
+
+/** The free times on `date` of those treatments that have any, by `slotKey`; four queries however many are asked about. */
+export async function openSlotsFor(db: D1Database, treatments: Treatment[], date: string, now: number): Promise<Map<string, number[]>> {
   const settings = await getSettings(db)
   const { weekly, overrides } = await getHours(db, date, date)
   const busy = await busyBetween(db, toUtc(date, 0) - 86_400_000, toUtc(date, 0) + 2 * 86_400_000)
-  const fits = new Map<number, number[]>()
-  for (const t of new Map(treatments.map((t) => [t.id, t])).values()) {
+  const fits = new Map<string, number[]>()
+  for (const t of new Map(treatments.map((t) => [slotKey(t), t])).values()) {
     const treatmentDays = t.days ? t.days.split(',').map(Number) : null
     const slots = slotsFor({ date, durationMin: t.duration_min, addressId: t.address_id, treatmentDays, weekly, overrides, busy, settings, now })
-    if (slots.length) fits.set(t.id, slots)
+    if (slots.length) fits.set(slotKey(t), slots)
   }
   return fits
 }

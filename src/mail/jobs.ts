@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import { adminEmails } from '../auth/session'
 import { between, followUps, getAppointment } from '../db/appointments'
-import { openSlotsFor } from '../db/open'
+import { openSlotsFor, slotKey } from '../db/open'
 import type { Treatment } from '../db/treatments'
 import type { App, Env } from '../env'
 import { CONTACT, price } from '../lib/text'
@@ -53,13 +53,14 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
   if (startMs <= now) return
   const { date } = toLocal(startMs)
   const { results } = await env.DB.prepare(
-    `SELECT w.client_id, w.part, c.name AS client_name, c.email, c.phone, t.*,
+    `SELECT w.client_id, w.part, w.first_visit, c.name AS client_name, c.email, c.phone, t.*,
+       t.duration_min + w.first_visit * coalesce((SELECT first_visit_min FROM categories WHERE key = t.category), 0) AS duration_min,
        (SELECT text FROM addresses WHERE id = t.address_id) AS address FROM waitlist w
      JOIN clients c ON c.id = w.client_id JOIN treatments t ON t.id = w.treatment_id
      WHERE w.date <= ?1 AND coalesce(w.date_to, w.date) >= ?1 AND c.email IS NOT NULL AND t.active = 1 ORDER BY w.id LIMIT 80`,
   )
     .bind(date)
-    .all<Treatment & { address: string; client_id: number; part: Part; client_name: string; email: string; phone: string }>()
+    .all<Treatment & { address: string; client_id: number; part: Part; first_visit: number; client_name: string; email: string; phone: string }>()
   if (!results.length) return
 
   const fits = await openSlotsFor(env.DB, results, date, now)
@@ -68,12 +69,12 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
   const texts: Sms[] = []
   for (const w of results) {
     // A start that runs into the freed time was blocked until now.
-    const opened = (fits.get(w.id) ?? []).filter(
+    const opened = (fits.get(slotKey(w)) ?? []).filter(
       (s) => s < endMs && s + w.duration_min * 60_000 > startMs && inPart(s, w.part),
     )
     if (!opened.length || mails.has(w.client_id)) continue
     const when = formatHe(opened.includes(startMs) ? startMs : opened[0]!)
-    const vars = { name: w.client_name, treatment: w.name, address: w.address, when, link: `${env.SITE_URL}/book/${w.id}?date=${date}` }
+    const vars = { name: w.client_name, treatment: w.name, address: w.address, when, link: `${env.SITE_URL}/book/${w.id}?date=${date}${w.first_visit ? '&first=1' : ''}` }
     const dedupeKey = `freed:${w.client_id}:${startMs}`
     const body = fill(template.body, vars)
     mails.set(w.client_id, { to: w.email, priority: 1, dedupeKey, subject: fill(template.subject, vars), body })

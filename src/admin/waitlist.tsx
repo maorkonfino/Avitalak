@@ -29,7 +29,9 @@ type Entry = Treatment & {
 async function load(db: D1Database, id = 0): Promise<Entry[]> {
   const { results } = await db
     .prepare(
-      `SELECT t.*, w.id AS entry, w.client_id, w.date, coalesce(w.date_to, w.date) AS date_to, w.part,
+      // The later duration_min wins: a first visit needs longer than the treatment says.
+      `SELECT t.*, t.duration_min + w.first_visit * coalesce((SELECT first_visit_min FROM categories WHERE key = t.category), 0) AS duration_min,
+         w.id AS entry, w.client_id, w.date, coalesce(w.date_to, w.date) AS date_to, w.part,
          c.name AS client_name, c.phone FROM waitlist w
        JOIN clients c ON c.id = w.client_id JOIN treatments t ON t.id = w.treatment_id
        WHERE coalesce(w.date_to, w.date) >= ?1 AND (?2 = 0 OR w.id = ?2) ORDER BY w.created_at, w.id LIMIT 40`,

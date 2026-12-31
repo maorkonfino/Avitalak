@@ -167,6 +167,7 @@ input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; bor
 .cal-now { border-top: 2px solid var(--bad); pointer-events: none; }
 .follow { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; text-align: start; }
 .follow > span { flex: 1 1 100%; }
+.answers { justify-content: center; }
 .follow form, .follow .button, .follow button { margin: 0; }
 .follow .button, .follow button { padding: .35rem 1rem; }
 .cal-cancelled { margin-top: .75rem; }
