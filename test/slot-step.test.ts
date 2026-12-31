@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { openSlots } from '../src/db/open'
+import { getSettings } from '../src/db/schedule'
 import { getTreatment } from '../src/db/treatments'
 import { toClock, toLocal, toUtc } from '../src/lib/time'
 import { get, post, signIn, wipe } from './helpers'
@@ -37,5 +38,13 @@ describe('the gap between offered times', () => {
     await post('/admin/treatments', { ...fields, step: '' }, owner)
     expect(await step()).toBeNull()
     expect((await post('/admin/treatments', { ...fields, step: '2' }, owner)).status).toBe(400)
+  })
+
+  it('can be two hours in the general setting too', async () => {
+    const owner = await signIn('owner@example.com')
+    const save = (slotStep: string) => post('/admin/settings', { slotStep, horizonDays: '60', noticeHours: '12' }, owner)
+    expect((await save('120')).status).toBe(302)
+    expect((await getSettings(env.DB)).slotStep).toBe(120)
+    await save('15')
   })
 })
