@@ -35,9 +35,11 @@ button.danger, .button.danger { background: transparent; color: var(--bad); bord
 .about { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin: 3rem 0; }
 .about > img { flex: 0 1 18rem; margin: 0 auto; z-index: 1; }
 .about-text { flex: 1 1 24rem; background: var(--card); padding: 2rem; }
+/* The footer keeps its own distance, so a closing section adds none. */
+main > .about:last-child { margin-bottom: 0; }
 .prose { max-width: 40rem; margin: 0 auto; }
 .pre { white-space: pre-line; }
-footer { text-align: center; padding: 2.5rem 1rem; }
+footer { text-align: center; padding: 1rem 1rem 2.5rem; }
 footer p { margin: .25rem 0; }
 .social a { margin: 0 .5rem; }
 .panel { max-width: 30rem; margin: 0 auto; }
