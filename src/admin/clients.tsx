@@ -158,6 +158,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 400 = 200) 
             {visits.length === 1 ? 'ביקור אחד' : `${visits.length} ביקורים`} · {price(visits.reduce((sum, a) => sum + a.price_ils, 0))}
             {visits[0] && ` · אחרון ${day(visits[0].start_ms)}`}
           </p>
+          {client.permanent === 1 && <p><strong>לקוחה קבועה</strong></p>}
           {next && <p><strong>התור הבא:</strong> {formatHe(next.start_ms)} · {next.treatment_name}</p>}
           {client.phone && <p><bdi>{client.phone}</bdi></p>}
           {client.email && <p class="email"><bdi>{client.email}</bdi></p>}
@@ -195,6 +196,7 @@ async function detail(c: Context<App>, error?: string, status: 200 | 400 = 200) 
             <label>טלפון<input name="phone" type="tel" value={client.phone} /></label>
             <label>דוא"ל<input name="email" type="email" value={client.email ?? ''} /></label>
             <label>הערות (בלי מידע רפואי)<textarea name="notes" maxlength={2000}>{client.notes}</textarea></label>
+            <label class="check"><input type="checkbox" name="permanent" checked={client.permanent === 1} />לקוחה קבועה</label>
             <label class="check"><input type="checkbox" name="optin" checked={client.marketing_opt_in === 1} />מאשרת קבלת מבצעים</label>
             <label class="check"><input type="checkbox" name="smsOptin" checked={client.sms_opt_in === 1} />מאשרת קבלת מבצעים ב-SMS</label>
             <button>שמירה</button>
@@ -220,8 +222,8 @@ clientAdmin.post('/admin/clients/:id', async (c) => {
   if (!validName(f('name')) || (email && !validEmail(email))) return detail(c, 'בדקי את השם והדוא״ל.', 400)
   const other = email ? await getClientByEmail(c.env.DB, email) : null
   if (other && other.id !== id) return detail(c, `הכתובת כבר שייכת ל${other.name}.`, 400)
-  await c.env.DB.prepare('UPDATE clients SET name = ?, phone = ?, email = ?, notes = ?, marketing_opt_in = ?, sms_opt_in = ? WHERE id = ?')
-    .bind(f('name'), f('phone').slice(0, 20), email || null, f('notes').slice(0, 2000), f('optin') === 'on' ? 1 : 0, f('smsOptin') === 'on' ? 1 : 0, id)
+  await c.env.DB.prepare('UPDATE clients SET name = ?, phone = ?, email = ?, notes = ?, marketing_opt_in = ?, sms_opt_in = ?, permanent = ? WHERE id = ?')
+    .bind(f('name'), f('phone').slice(0, 20), email || null, f('notes').slice(0, 2000), f('optin') === 'on' ? 1 : 0, f('smsOptin') === 'on' ? 1 : 0, f('permanent') === 'on' ? 1 : 0, id)
     .run()
   return c.redirect(`/admin/clients/${id}?saved=1`)
 })

@@ -9,6 +9,7 @@ import { visit, type Answer } from '../db/first-visit'
 import { getClientByEmail, normalizeEmail, upsertClientByEmail, type Client } from '../db/clients'
 import { isOpen, openSlots } from '../db/open'
 import { getSettings } from '../db/schedule'
+import { mayBook } from '../db/permanent'
 import { getTreatment, type Treatment } from '../db/treatments'
 import type { App } from '../env'
 import { CANCEL_POLICY, CONTACT, duration, waLink, priceOf } from '../lib/text'
@@ -30,6 +31,17 @@ const MAX_WAITING = 5
 const OFFERED = 6
 const BUSY_DAY = `יש הרבה שינויים היום. לקביעה נוספת צרי קשר: ${CONTACT.phone}`
 const TOO_MANY = `יש לך כבר ${MAX_UPCOMING} תורים קרובים. לתור נוסף צרי קשר: ${CONTACT.phone}`
+
+// Ahead of every booking step, so none of them has to remember it.
+booking.use('/book/:id/*', async (c, next) => {
+  const t = await getTreatment(c.env.DB, Number(c.req.param('id')))
+  const user = c.get('user')
+  if (t && !(await mayBook(c.env.DB, t, user?.email))) {
+    // Signed out, she may well be a regular who followed a link.
+    return user ? c.notFound() : c.redirect(`/login?next=/book/${t.id}`)
+  }
+  return next()
+})
 
 async function findTreatment(c: Context<App>): Promise<Treatment | null> {
   const t = await getTreatment(c.env.DB, Number(c.req.param('id')))
@@ -255,7 +267,7 @@ booking.post('/waitlist', requireUser, async (c) => {
   const f = await readForm(c)
   const user = c.get('user')!
   const t = await getTreatment(c.env.DB, Number(f('treatment')))
-  if (!t?.active) return c.notFound()
+  if (!t?.active || !(await mayBook(c.env.DB, t, user.email))) return c.notFound()
   let client = await getClientByEmail(c.env.DB, user.email)
   const v = await visit(c.env.DB, t, client?.id, f('first'))
   if (v.ask) return picker(c, t)

@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { aboutText, paragraphs } from '../db/about'
 import { photos, type Slot } from '../db/photos'
+import { visibleTo } from '../db/permanent'
 import { COURSES, listCategories, listTreatments, type Treatment } from '../db/treatments'
 import type { App } from '../env'
 import { CANCEL_POLICY, CONTACT, duration, waLink, priceOf } from '../lib/text'
@@ -60,7 +61,7 @@ function About({ photo, title, text }: { photo: string; title: string; text: str
 }
 
 publicPages.get('/', async (c) => {
-  const treatments = (await listTreatments(c.env.DB)).filter((t) => t.category !== 'courses')
+  const treatments = (await visibleTo(c.env.DB, await listTreatments(c.env.DB), c.get('user')?.email)).filter((t) => t.category !== 'courses')
   const tabs = (await listCategories(c.env.DB)).filter((k) => k.key !== COURSES && treatments.some((t) => t.category === k.key))
   // Shows only the chosen category, with no script.
   const filter = tabs.map((k) => `.services:has(#cat-${k.key}:checked) .item:not(.${k.key}){display:none}`).join('')

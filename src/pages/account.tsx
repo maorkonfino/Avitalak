@@ -7,6 +7,7 @@ import { canClientChange, forClient, getAppointment, isVisit, move, setStatus, t
 import { getClientByEmail, normalizeEmail, upsertClientByEmail } from '../db/clients'
 import { isOpen, openSlots } from '../db/open'
 import { getSettings } from '../db/schedule'
+import { visibleTo } from '../db/permanent'
 import { getTreatment, listTreatments } from '../db/treatments'
 import type { App } from '../env'
 import { CONTACT, waLink, priceOf } from '../lib/text'
@@ -128,7 +129,7 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
   const now = Date.now()
   const upcoming = all.filter((a) => a.status === 'booked' && a.end_ms > now).reverse()
   const past = all.filter((a) => isVisit(a, now))
-  const offered = new Set((await listTreatments(c.env.DB)).map((t) => t.id))
+  const offered = new Set((await visibleTo(c.env.DB, await listTreatments(c.env.DB), user.email)).map((t) => t.id))
   const waiting = client
     ? (await c.env.DB.prepare(
         `SELECT w.id, w.date, w.date_to, t.name FROM waitlist w JOIN treatments t ON t.id = w.treatment_id WHERE w.client_id = ? AND coalesce(w.date_to, w.date) >= ? ORDER BY w.date`,

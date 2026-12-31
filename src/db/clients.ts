@@ -8,6 +8,8 @@ export type Client = {
   sms_opt_in: number
   consent_ms: number | null
   unsubscribed: number
+  /** A regular, marked by her. */
+  permanent: number
   created_at: number
 }
 
