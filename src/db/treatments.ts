@@ -55,6 +55,8 @@ export type Treatment = {
   buffer_min?: number
   /** Its own gap between offered times, or null for the general one. */
   slot_step?: number | null
+  /** Shown and bookable only for those she marked as regulars. */
+  permanent_only?: number
   description: string
   sort: number
   active: number
@@ -76,10 +78,10 @@ export function getTreatment(db: D1Database, id: number): Promise<Treatment | nu
 }
 
 export async function saveTreatment(db: D1Database, t: Omit<Treatment, 'id'> & { id?: number }): Promise<void> {
-  const values = [t.name, t.category, t.duration_min, t.price_ils, t.description, t.sort, t.active, t.days, t.address_id, t.follow_up_id ?? null, t.price_max_ils ?? null, t.buffer_min ?? 30, t.slot_step ?? null]
+  const values = [t.name, t.category, t.duration_min, t.price_ils, t.description, t.sort, t.active, t.days, t.address_id, t.follow_up_id ?? null, t.price_max_ils ?? null, t.buffer_min ?? 30, t.slot_step ?? null, t.permanent_only ?? 0]
   const sql = t.id
-    ? `UPDATE treatments SET name=?, category=?, duration_min=?, price_ils=?, description=?, sort=?, active=?, days=?, address_id=?, follow_up_id=?, price_max_ils=?, buffer_min=?, slot_step=? WHERE id=?`
-    : `INSERT INTO treatments (name, category, duration_min, price_ils, description, sort, active, days, address_id, follow_up_id, price_max_ils, buffer_min, slot_step) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    ? `UPDATE treatments SET name=?, category=?, duration_min=?, price_ils=?, description=?, sort=?, active=?, days=?, address_id=?, follow_up_id=?, price_max_ils=?, buffer_min=?, slot_step=?, permanent_only=? WHERE id=?`
+    : `INSERT INTO treatments (name, category, duration_min, price_ils, description, sort, active, days, address_id, follow_up_id, price_max_ils, buffer_min, slot_step, permanent_only) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   await db.prepare(sql).bind(...values, ...(t.id ? [t.id] : [])).run()
 }
 

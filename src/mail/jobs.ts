@@ -60,7 +60,7 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
        (SELECT text FROM addresses WHERE id = t.address_id) AS address FROM waitlist w
      JOIN clients c ON c.id = w.client_id JOIN treatments t ON t.id = w.treatment_id
      WHERE w.date <= ?1 AND coalesce(w.date_to, w.date) >= ?1 AND c.email IS NOT NULL AND t.active = 1
-       AND (c.permanent = 1 OR t.category NOT IN (SELECT key FROM categories WHERE permanent_only = 1)) ORDER BY w.id LIMIT 80`,
+       AND (c.permanent = 1 OR t.permanent_only = 0) ORDER BY w.id LIMIT 80`,
   )
     .bind(date)
     .all<Treatment & { address: string; client_id: number; part: Part; first_visit: number; client_name: string; email: string; phone: string }>()

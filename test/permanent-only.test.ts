@@ -10,16 +10,16 @@ let client: number
 
 beforeEach(async () => {
   await wipe()
-  await env.DB.exec("UPDATE categories SET permanent_only = 1 WHERE key = 'nails'")
+  await env.DB.exec("UPDATE treatments SET permanent_only = 1 WHERE category = 'nails'")
   ;({ id } = (await env.DB.prepare("SELECT id FROM treatments WHERE category = 'nails' AND active = 1 LIMIT 1").first<{ id: number }>())!)
   client = (await createClient(env.DB, { name: 'דנה', phone: '0501234567', email: 'dana@x.com' })).id
 })
-afterEach(() => env.DB.exec('UPDATE categories SET permanent_only = 0'))
+afterEach(() => env.DB.exec('UPDATE treatments SET permanent_only = 0'))
 
 const regular = () => env.DB.prepare('UPDATE clients SET permanent = 1 WHERE id = ?').bind(client).run()
 const home = async (cookie = '') => (await get('/', cookie)).text()
 
-describe('a category kept for regulars', () => {
+describe('a treatment kept for regulars', () => {
   it('is not shown to a visitor or to a client who is not marked', async () => {
     expect(await home()).not.toContain(`href="/book/${id}"`)
     const cookie = await signIn('dana@x.com')
@@ -43,6 +43,18 @@ describe('a category kept for regulars', () => {
     const cookie = await signIn('dana@x.com')
     expect(await home(cookie)).toContain(`href="/book/${id}"`)
     expect((await get(`/book/${id}`, cookie)).status).toBe(200)
+  })
+
+  it('is ticked per treatment, in its form', async () => {
+    const owner = await signIn('owner@example.com')
+    const box = async () => (await (await get('/admin/treatments?id=3', owner)).text()).match(/name="permanentOnly"( checked)?/)
+    const fields = { id: '3', name: 'הרמת גבות', category: 'brows', duration: '30', price: '240', sort: '3', active: 'on' }
+    expect((await box())![1]).toBeUndefined()
+    await post('/admin/treatments', { ...fields, permanentOnly: 'on' }, owner)
+    expect((await box())![1]).toBe(' checked')
+    expect(await home()).not.toContain('href="/book/3"')
+    await post('/admin/treatments', fields, owner)
+    expect(await home()).toContain('href="/book/3"')
   })
 
   it('is marked on the client page, unticked to begin with', async () => {

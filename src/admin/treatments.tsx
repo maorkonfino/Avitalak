@@ -53,6 +53,7 @@ function Editor({ t, categories, addresses, others }: { t?: Treatment; categorie
           {others.filter((x) => x.id !== t?.id).map((x) => <option value={String(x.id)} selected={t?.follow_up_id === x.id}>{x.name}</option>)}
         </select>
       </label>
+      <label class="check"><input type="checkbox" name="permanentOnly" checked={t?.permanent_only === 1} />רק ללקוחות קבועות</label>
       <label class="check"><input type="checkbox" name="active" checked={t ? t.active === 1 : true} />מוצג באתר</label>
       <button>שמירה</button>
     </form>
@@ -174,6 +175,7 @@ async function page(c: Context<App>, opts: View = {}) {
                   <li class={t.active ? 'treatment' : 'treatment muted'}>
                     <a href={`/admin/treatments?id=${t.id}`}>{t.name}</a> · {duration(t.duration_min)} · {priceOf(t)}
                     {!t.active && ' · מוסתר'}
+                    {t.permanent_only === 1 && ' · לקבועות בלבד'}
                     <Remove id={t.id} name={t.name} coming={coming.get(t.id) ?? 0} />
                   </li>
                 ))}
@@ -212,6 +214,7 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
       days: WEEKDAYS.map((_, i) => i).filter((i) => f(`day${i}`) === 'on').join(','),
       follow_up_id: Number(f('followUp')) || null,
       active: f('active') === 'on' ? 1 : 0,
+      permanent_only: f('permanentOnly') === 'on' ? 1 : 0,
     } as unknown as Treatment
     return page(c, { edit: draft, error, status: 400 })
   }
@@ -248,6 +251,7 @@ treatmentAdmin.post('/admin/treatments', async (c) => {
     return retry('המרווח בין שעות צריך להיות בין 5 ל-240 דקות, או להשאיר ריק.')
   }
   await saveTreatment(c.env.DB, {
+    permanent_only: f('permanentOnly') === 'on' ? 1 : 0,
     slot_step,
     buffer_min,
     price_max_ils,
