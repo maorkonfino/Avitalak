@@ -79,6 +79,12 @@ publicPages.get('/', async (c) => {
       </section>
       <section id="book" class="services">
         <h2>במה אוכל לפנק אותך?</h2>
+        {!c.get('user') && (
+          <div class="signin-note">
+            <p><strong>כבר לקוחה שלי?</strong> התחברי כדי לראות את כל הטיפולים ואת התורים שלך.</p>
+            <a class="button" href="/login?next=/">להתחברות</a>
+          </div>
+        )}
         <style>{filter}</style>
         <fieldset class="tabs">
           <legend class="sr">בחירת קטגוריה</legend>
