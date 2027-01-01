@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono'
 import { firstVisitMinutes, longer } from '../db/first-visit'
 import { between, book, followUps, getAppointment, move, reopen, setStatus } from '../db/appointments'
-import { createClient, getClientByEmail, normalizeEmail, type Client } from '../db/clients'
+import { createClient, getClientByEmail, normalizeEmail, type Client, getClient } from '../db/clients'
 import { getHours } from '../db/schedule'
 import { getTreatment, listTreatments } from '../db/treatments'
 import type { App } from '../env'
@@ -105,8 +105,10 @@ calendar.get('/admin', async (c) => {
   )
 })
 
-async function newPage(c: Context<App>, q: { treatment?: string; date?: string; time?: string; name?: string; phone?: string; email?: string; firstVisit?: string }, error?: string, status: 200 | 400 | 409 = 200) {
+async function newPage(c: Context<App>, q: { treatment?: string; date?: string; time?: string; name?: string; phone?: string; email?: string; firstVisit?: string; clientId?: string }, error?: string, status: 200 | 400 | 409 = 200) {
   const treatments = await listTreatments(c.env.DB, { includeHidden: true })
+  const { results: clients } = await c.env.DB.prepare('SELECT id, name, phone, email FROM clients ORDER BY name')
+    .all<{ id: number; name: string; phone: string; email: string | null }>()
   const date = q.date && validDate(q.date) ? q.date : toLocal(Date.now()).date
   return c.html(
     <AdminLayout title="תור חדש" user={c.get('user')} error={error}>
@@ -122,6 +124,22 @@ async function newPage(c: Context<App>, q: { treatment?: string; date?: string; 
           </select>
         </label>
         <label class="check"><input type="checkbox" name="firstVisit" checked={q.firstVisit === 'on'} />פעם ראשונה בטיפול פנים (תוספת 30 דקות)</label>
+        <div class="picks" data-clients>
+          <span>לקוחה מהרשימה</span>
+          <details>
+            <summary>{clients.find((x) => String(x.id) === q.clientId)?.name ?? 'בחירת לקוחה'}</summary>
+            <input type="search" placeholder="חיפוש לפי שם או טלפון" aria-label="חיפוש לקוחה" autocomplete="off" />
+            <div>
+              {clients.map((x) => (
+                <button type="button" class="option" data-id={String(x.id)} data-name={x.name} data-phone={x.phone} data-email={x.email ?? ''}>
+                  {x.name} <small dir="ltr">{x.phone}</small>
+                </button>
+              ))}
+            </div>
+          </details>
+        </div>
+        <input type="hidden" name="clientId" value={q.clientId ?? ''} />
+        <p class="muted">לקוחה חדשה? פשוט מלאי את הפרטים.</p>
         <label>שם<input name="name" value={q.name ?? ''} required maxlength={80} /></label>
         <label>טלפון<input name="phone" type="tel" value={q.phone ?? ''} required /></label>
         <label>דוא"ל (לא חובה)<input name="email" type="email" value={q.email ?? ''} /></label>
@@ -172,14 +190,17 @@ async function findOrCreateClient(db: D1Database, d: { name: string; phone: stri
 
 calendar.post('/admin/appointments', async (c) => {
   const f = await readForm(c)
-  const q = { treatment: f('treatment'), date: f('date'), time: f('time'), name: f('name'), phone: f('phone'), email: f('email'), firstVisit: f('firstVisit') }
+  const q = { treatment: f('treatment'), date: f('date'), time: f('time'), name: f('name'), phone: f('phone'), email: f('email'), firstVisit: f('firstVisit'), clientId: f('clientId') }
   const t = await getTreatment(c.env.DB, Number(q.treatment))
   const minutes = toMinutes(f('time'))
   const d = { name: f('name'), phone: f('phone'), email: normalizeEmail(f('email')) }
-  if (!t || !validDate(q.date) || minutes === null || !validName(d.name) || !validPhone(d.phone) || (d.email && !validEmail(d.email))) {
+  // One chosen from the list is used as they are, whatever their card lacks.
+  const chosen = Number(q.clientId) > 0 ? await getClient(c.env.DB, Number(q.clientId)) : null
+  const badDetails = !chosen && (!validName(d.name) || !validPhone(d.phone) || (!!d.email && !validEmail(d.email)))
+  if (!t || !validDate(q.date) || minutes === null || badDetails) {
     return newPage(c, q, 'חסרים פרטים או שאחד מהם לא תקין.', 400)
   }
-  const client = await findOrCreateClient(c.env.DB, d)
+  const client = chosen ?? (await findOrCreateClient(c.env.DB, d))
   const id = await book(c.env.DB, {
     clientId: client.id,
     // The box does nothing for a category that takes no longer the first time.

@@ -55,3 +55,43 @@ document.addEventListener('change', (e) => {
   all.checked = chosen === 0
   list.querySelector('summary').textContent = chosen === 0 ? 'כל הטיפולים' : chosen === 1 ? 'טיפול אחד' : `${chosen} טיפולים`
 })
+
+// A list of her clients that narrows as she types; choosing one fills the details below it.
+;(() => {
+  const box = document.querySelector('[data-clients]')
+  if (!box) return
+  const form = box.closest('form')
+  const list = box.querySelector('details')
+  const search = box.querySelector('input[type=search]')
+  const options = [...box.querySelectorAll('.option')]
+  const { clientId, name, phone, email } = form.elements
+  const plain = (v) => v.toLowerCase().replace(/[-\s]/g, '')
+  // A client from the list may have no phone on their card, and needs none typed.
+  const need = () => (phone.required = !clientId.value)
+
+  search.addEventListener('input', () => {
+    const wanted = plain(search.value)
+    for (const option of options) option.hidden = !plain(`${option.dataset.name} ${option.dataset.phone}`).includes(wanted)
+  })
+  search.addEventListener('keydown', (e) => e.key === 'Enter' && e.preventDefault())
+  box.addEventListener('click', (e) => {
+    const option = e.target.closest('.option')
+    if (!option) return
+    clientId.value = option.dataset.id
+    name.value = option.dataset.name
+    phone.value = option.dataset.phone
+    email.value = option.dataset.email
+    list.querySelector('summary').textContent = option.dataset.name
+    list.open = false
+    need()
+  })
+  // Typing over the details means someone else.
+  for (const field of [name, phone, email]) {
+    field.addEventListener('input', () => {
+      clientId.value = ''
+      list.querySelector('summary').textContent = 'בחירת לקוחה'
+      need()
+    })
+  }
+  need()
+})()

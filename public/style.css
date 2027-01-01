@@ -286,3 +286,7 @@ a.chip[aria-current] { border-color: var(--accent); color: var(--accent); font-w
 .signin-note { text-align: center; border: 1px solid var(--accent); border-radius: 12px; padding: .9rem 1rem; margin: 0 auto 1.25rem; max-width: 30rem; background: #fff; }
 .signin-note p { margin: 0 0 .6rem; }
 .choices + .choices, .choices + p { margin-top: .5rem; }
+
+.picks details > input[type=search] { margin-top: .25rem; }
+.picks .option, .card-form .picks .option { display: flex; justify-content: space-between; gap: .75rem; width: 100%; background: none; color: var(--ink); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: .55rem .25rem; margin: 0; text-align: start; }
+.picks .option[hidden] { display: none; }
