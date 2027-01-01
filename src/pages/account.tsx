@@ -200,15 +200,21 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
                 <a class="button ghost" href={`/account/${a.id}/calendar.ics`}>הוספה ליומן בטלפון</a>
               </div>
               {canClientChange(a.start_ms, now) ? (
+                <>
                 <div class="choices">
                   <a class="button ghost" href={`/account/${a.id}/move`}>שינוי מועד</a>
-                  <details>
-                    <summary class="button ghost">ביטול</summary>
-                    <form method="post" action={`/account/${a.id}/cancel`}>
-                      <button class="danger">כן, לבטל את התור</button>
-                    </form>
-                  </details>
+                  {/* The browser's own popup: it needs no script and changes nothing on the page behind it. */}
+                  <button type="button" class="ghost" popovertarget={`cancel-${a.id}`}>ביטול</button>
                 </div>
+                <div id={`cancel-${a.id}`} popover="auto" class="confirm">
+                  <p><strong>בטוחה שאת רוצה לבטל את התור?</strong></p>
+                  <p>{a.treatment_name}<br />{formatHe(a.start_ms)}</p>
+                  <form method="post" action={`/account/${a.id}/cancel`} class="row">
+                    <button class="danger">כן, לבטל</button>
+                    <button type="button" class="ghost" popovertarget={`cancel-${a.id}`} popovertargetaction="hide">לא, להשאיר</button>
+                  </form>
+                </div>
+                </>
               ) : (
                 <p class="muted">{TOO_LATE} <a href={waLink(CONTACT.phone, 'היי אביטל, לגבי התור שלי: ')}>וואטסאפ</a></p>
               )}
