@@ -3,6 +3,7 @@ import { admin } from './admin'
 import { sameOrigin, withUser } from './auth/guard'
 import { pushEvents } from './calendar/events'
 import { calendarConnected, syncBusy } from './calendar/google'
+import { recordVisit } from './db/activity'
 import type { App, Env } from './env'
 import { cleanUp, queueFollowUps, queueReminders, queueUnapproved } from './mail/jobs'
 import { flush } from './mail/outbox'
@@ -27,6 +28,15 @@ app.use(async (c, next) => {
   await next()
 })
 app.use(sameOrigin, withUser)
+// For her activity page. Pictures are not a visit, and her own visits are not a customer's.
+app.use(async (c, next) => {
+  const user = c.get('user')
+  if (user && !user.isAdmin && c.req.method === 'GET' && !/^\/(photo|share-image)/.test(c.req.path)) {
+    // The page matters more than the record of it.
+    await recordVisit(c.env.DB, user.email).catch((error) => console.error('visit not recorded', error))
+  }
+  await next()
+})
 // Whatever a form changed reaches her calendar right after the answer; the timed job retries what did not.
 app.use(async (c, next) => {
   await next()

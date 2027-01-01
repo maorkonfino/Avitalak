@@ -239,6 +239,7 @@ clientAdmin.post('/admin/clients/:id/delete', async (c) => {
     ).bind(id),
     c.env.DB.prepare('DELETE FROM appointments WHERE client_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM waitlist WHERE client_id = ?').bind(id),
+    c.env.DB.prepare('DELETE FROM activity WHERE client_id = ?').bind(id),
     c.env.DB.prepare('DELETE FROM outbox WHERE to_email = ?').bind(client.email ?? ''),
     c.env.DB.prepare('DELETE FROM sessions WHERE email = ?').bind(client.email ?? ''),
     c.env.DB.prepare('DELETE FROM clients WHERE id = ?').bind(id),

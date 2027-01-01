@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono'
+import { recordAppointment } from '../db/activity'
 import { getAppointment } from '../db/appointments'
 import type { App } from '../env'
 import { formatHe } from '../lib/time'
@@ -50,5 +51,7 @@ confirm.post('/confirm/:token', async (c) => {
   if (!a) return outdated(c)
   // updated_at stays: nothing about the appointment itself changed.
   await c.env.DB.prepare('UPDATE appointments SET confirmed_start = start_ms WHERE id = ?').bind(a.id).run()
+  // Pressing an old page twice is one approval.
+  if (a.confirmed_start !== a.start_ms) await recordAppointment(c.env.DB, 'approved', a.id)
   return c.redirect(`/confirm/${c.req.param('token')}`)
 })

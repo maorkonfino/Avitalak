@@ -12,6 +12,7 @@ const SECTIONS = [
   ['/admin/photos', 'תמונות'],
   ['/admin/waitlist', 'המתנה'],
   ['/admin/summary', 'סיכום'],
+  ['/admin/activity', 'פעולות'],
   ['/admin/settings', 'הגדרות'],
 ]
 

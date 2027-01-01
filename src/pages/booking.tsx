@@ -4,6 +4,7 @@ import { requireUser } from '../auth/guard'
 import { startSession } from '../auth/session'
 import { takenInCalendar } from '../calendar/google'
 import { addressOf } from '../db/addresses'
+import { recordAppointment } from '../db/activity'
 import { book } from '../db/appointments'
 import { visit, type Answer } from '../db/first-visit'
 import { getClientByEmail, normalizeEmail, upsertClientByEmail, type Client } from '../db/clients'
@@ -214,6 +215,7 @@ async function complete(c: Context<App>, base: Treatment, d: Details) {
   await c.env.DB.prepare('DELETE FROM waitlist WHERE client_id = ?1 AND treatment_id = ?2 AND date <= ?3 AND coalesce(date_to, date) >= ?3')
     .bind(client.id, t.id, toLocal(d.start).date)
     .run()
+  await recordAppointment(c.env.DB, 'booked', id)
   await notify(c.env, 'booked', id, true)
   sendSoon(c)
   return c.redirect('/account?done=booked')

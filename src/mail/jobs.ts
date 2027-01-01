@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
 import { adminEmails, isAdminEmail } from '../auth/session'
+import { ACTIVITY_MS, recordSignUp } from '../db/activity'
 import { between, followUps, getAppointment } from '../db/appointments'
 import { openSlotsFor, slotKey } from '../db/open'
 import type { Treatment } from '../db/treatments'
@@ -101,6 +102,7 @@ export async function announceSignUp(env: Env, email: string): Promise<void> {
     .bind(email.trim().toLowerCase(), Date.now())
     .first<{ id: number; name: string; phone: string; email: string }>()
   if (!client) return
+  await recordSignUp(env.DB, client.id)
   await enqueue(env.DB, [{
     to: CONTACT.email,
     priority: 1,
@@ -232,5 +234,6 @@ export async function cleanUp(env: Env, now: number): Promise<void> {
     env.DB.prepare('DELETE FROM sessions WHERE expires_ms < ?').bind(now),
     env.DB.prepare(`DELETE FROM outbox WHERE status != 'queued' AND created_ms < ?`).bind(now - 30 * day),
     env.DB.prepare(`DELETE FROM sms WHERE status != 'queued' AND created_ms < ?`).bind(now - 30 * day),
+    env.DB.prepare('DELETE FROM activity WHERE at_ms < ?').bind(now - ACTIVITY_MS),
   ])
 }

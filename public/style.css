@@ -134,7 +134,7 @@ input[type=file]:not([type=checkbox]):not([type=radio]) { padding: .25rem 0; bor
 .bar-head span { display: flex; gap: 1rem; font-size: .9rem; }
 .subnav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; max-width: none; margin: .5rem 0 0; padding: 0; border: 0; border-bottom: 1px solid var(--line); text-align: center; }
 .subnav a { padding: .4rem .2rem; color: var(--ink); border-bottom: 3px solid transparent; white-space: nowrap; font-size: .95rem; }
-@media (min-width: 45rem) { .subnav { grid-template-columns: repeat(9, 1fr); } }
+@media (min-width: 45rem) { .subnav { grid-template-columns: repeat(10, 1fr); } }
 .subnav a[aria-current] { border-color: var(--accent); font-weight: 700; }
 .admin .card-form { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.25rem; }
 .card-form button { width: 100%; }
@@ -280,3 +280,8 @@ button.chip { background: #fff; color: var(--ink); border-color: var(--line); pa
 .choices summary::-webkit-details-marker { display: none; }
 .choices form { margin: .5rem 0 0; }
 .logout { text-align: center; margin-top: 1.25rem; }
+
+a.chip { border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); padding: .25rem .9rem; font-size: .9rem; text-decoration: none; }
+a.chip[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.activity .line { display: flex; justify-content: space-between; gap: .75rem; }
+.activity p { margin: .25rem 0 0; }

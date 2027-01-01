@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { requireAdmin } from '../auth/guard'
 import type { App } from '../env'
+import { activityAdmin } from './activity'
 import { calendar } from './calendar'
 import { clientAdmin } from './clients'
 import { hoursAdmin } from './hours'
@@ -25,3 +26,4 @@ admin.route('/', systemAdmin)
 admin.route('/', insights)
 admin.route('/', waitlistAdmin)
 admin.route('/', photoAdmin)
+admin.route('/', activityAdmin)

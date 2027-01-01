@@ -7,6 +7,7 @@ import { canClientChange, forClient, getAppointment, isVisit, move, setStatus, t
 import { getClientByEmail, normalizeEmail, upsertClientByEmail } from '../db/clients'
 import { isOpen, openSlots } from '../db/open'
 import { getSettings } from '../db/schedule'
+import { recordAppointment } from '../db/activity'
 import { visibleTo } from '../db/permanent'
 import { getTreatment, listTreatments } from '../db/treatments'
 import type { App } from '../env'
@@ -290,6 +291,7 @@ account.post('/account/:id/cancel', requireUser, async (c) => {
   if (!a) return c.notFound()
   if (!canClientChange(a.start_ms, Date.now())) return accountPage(c, { error: TOO_LATE, status: 400 })
   await setStatus(c.env.DB, a.id, 'cancelled')
+  await recordAppointment(c.env.DB, 'cancelled', a.id)
   await notify(c.env, 'cancelled', a.id, true)
   await onFreed(c.env, a)
   sendSoon(c)
