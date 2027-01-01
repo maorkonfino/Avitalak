@@ -12,7 +12,7 @@ import { getTreatment, listTreatments } from '../db/treatments'
 import type { App } from '../env'
 import { CONTACT, waLink, priceOf } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
-import { notify, onFreed, sendSoon, tooManyChanges } from '../mail/jobs'
+import { announceSignUp, notify, onFreed, sendSoon, tooManyChanges } from '../mail/jobs'
 import { clientIp, localPath, readForm, validEmail } from './forms'
 import { Layout } from './layout'
 import { shortDate } from '../admin/layout'
@@ -74,7 +74,12 @@ account.post('/login/confirm', async (c) => {
     )
   }
   await startSession(c, email)
-  return c.redirect(isComplete(await getClientByEmail(c.env.DB, email)) ? next : `/signup?next=${encodeURIComponent(next)}`)
+  const complete = isComplete(await getClientByEmail(c.env.DB, email))
+  if (complete) {
+    await announceSignUp(c.env, email)
+    sendSoon(c)
+  }
+  return c.redirect(complete ? next : `/signup?next=${encodeURIComponent(next)}`)
 })
 
 function SignupPage({ user, next, typed, error }: { user: App['Variables']['user']; next: string; typed?: Partial<Profile>; error?: string }) {
@@ -112,6 +117,8 @@ account.post('/signup', requireUser, async (c) => {
   const error = profileError(profile)
   if (error) return c.html(<SignupPage user={user} next={next} typed={profile} error={error} />, 400)
   await upsertClientByEmail(c.env.DB, { email: user.email, name: fullName(profile), phone: profile.phone })
+  await announceSignUp(c.env, user.email)
+  sendSoon(c)
   return c.redirect(next)
 })
 

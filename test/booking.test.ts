@@ -43,7 +43,8 @@ describe('booking', () => {
     const res = await post('/book/3/confirm', { ...details(slots[0]!), code: await codeFor('dana@x.com') })
     expect(res.status).toBe(302)
     expect(await count()).toBe(1)
-    expect((await mails('priority = 1')).map((m) => m.to_email).sort()).toEqual(['dana@x.com', 'owner@example.com'])
+    // The first is the notice that a customer signed up.
+    expect((await mails('priority = 1')).map((m) => m.to_email).sort()).toEqual(['avital546@gmail.com', 'dana@x.com', 'owner@example.com'])
   })
   it('books nothing on a wrong code', async () => {
     await post('/book/3/details', details(slots[0]!))

@@ -15,7 +15,7 @@ import type { App } from '../env'
 import { CANCEL_POLICY, CONTACT, duration, waLink, priceOf } from '../lib/text'
 import { addDays, formatHe, toLocal } from '../lib/time'
 import { inPart, isPart, MAX_RANGE_DAYS, PARTS, type Part } from '../lib/waitlist'
-import { notify, sendSoon, tooManyChanges } from '../mail/jobs'
+import { announceSignUp, notify, sendSoon, tooManyChanges } from '../mail/jobs'
 import { smsConfigured } from '../mail/sms'
 import { clientIp, localPath, readForm, validDate, validEmail } from './forms'
 import { Layout } from './layout'
@@ -197,6 +197,7 @@ const carried = (d: Details) => ({
 
 async function complete(c: Context<App>, base: Treatment, d: Details) {
   const client = await upsertClientByEmail(c.env.DB, d, !!c.get('user'))
+  await announceSignUp(c.env, d.email)
   const v = await visit(c.env.DB, base, client.id, d.first)
   if (v.ask) return picker(c, base)
   const t = v.treatment

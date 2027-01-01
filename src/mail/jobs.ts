@@ -1,5 +1,5 @@
 import type { Context } from 'hono'
-import { adminEmails } from '../auth/session'
+import { adminEmails, isAdminEmail } from '../auth/session'
 import { between, followUps, getAppointment } from '../db/appointments'
 import { openSlotsFor, slotKey } from '../db/open'
 import type { Treatment } from '../db/treatments'
@@ -85,6 +85,29 @@ export async function onFreed(env: Env, freed: { start_ms: number; end_ms: numbe
   }
   await enqueue(env.DB, [...mails.values()])
   await queueSms(env, texts)
+}
+
+/**
+ * Tells her once about each customer who signs up, those imported earlier included. It waits for a
+ * name and phone, which a new one gives after the code.
+ */
+export async function announceSignUp(env: Env, email: string): Promise<void> {
+  if (isAdminEmail(env, email)) return
+  // One statement marks and reads, so two requests cannot both announce.
+  const client = await env.DB.prepare(
+    `UPDATE clients SET signed_up_ms = ?2 WHERE email = ?1 AND signed_up_ms IS NULL AND name != '' AND phone != ''
+     RETURNING id, name, phone, email`,
+  )
+    .bind(email.trim().toLowerCase(), Date.now())
+    .first<{ id: number; name: string; phone: string; email: string }>()
+  if (!client) return
+  await enqueue(env.DB, [{
+    to: CONTACT.email,
+    priority: 1,
+    dedupeKey: `signup:${client.id}`,
+    subject: `הרשמה לאתר: ${client.name}`,
+    body: `${client.name}\n${client.phone}\n${client.email}\n\nלכרטיס הלקוחה: ${env.SITE_URL}/admin/clients/${client.id}`,
+  }])
 }
 
 const CHANGES_PER_DAY = 10
