@@ -36,13 +36,14 @@ const booked = async (email = 'dana@x.com') => {
 
 describe('the first visit to a category takes longer', () => {
   it('asks before showing times, and offers only times with room for the answer', async () => {
-    const asked = await page('/book/3')
+    const cookie = await signIn('dana@x.com')
+    const asked = await page('/book/3', cookie)
     expect(asked).toContain(QUESTION)
     expect(offered(asked)).toEqual([])
-    const first = await page(`/book/3?date=${date}&first=1`)
+    const first = await page(`/book/3?date=${date}&first=1`, cookie)
     expect(first).toContain('name="first" value="1"')
     expect(first).toContain('&amp;first=1')
-    const again = await page(`/book/3?date=${date}&first=0`)
+    const again = await page(`/book/3?date=${date}&first=0`, cookie)
     expect(offered(again).at(-1)!).toBeGreaterThan(offered(first).at(-1)!)
   })
 
@@ -71,7 +72,7 @@ describe('the first visit to a category takes longer', () => {
 
   it('leaves other categories alone', async () => {
     await env.DB.exec('UPDATE categories SET first_visit_min = 0')
-    expect(await page('/book/3')).not.toContain(QUESTION)
+    expect(await page('/book/3', await signIn('dana@x.com'))).not.toContain(QUESTION)
   })
 
   it('is a tick box when she books for someone', async () => {

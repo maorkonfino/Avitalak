@@ -19,7 +19,7 @@ beforeEach(wipe)
 
 describe('details required of a new client', () => {
   it('asks for first and last name separately while booking', async () => {
-    const html = await (await get(`/book/3/details?start=${await slot()}`)).text()
+    const html = await (await get(`/book/3/details?start=${await slot()}`, await signIn('new@x.com'))).text()
     expect(html).toContain('name="first_name"')
     expect(html).toContain('name="last_name"')
   })

@@ -11,7 +11,7 @@ beforeEach(wipe)
 async function detailsPage() {
   const from = addDays(toLocal(Date.now()).date, 3)
   const open = await openSlots(env.DB, (await getTreatment(env.DB, 3))!, from, addDays(from, 14), Date.now())
-  return (await get(`/book/3/details?start=${[...open][0]![1][0]}`)).text()
+  return (await get(`/book/3/details?start=${[...open][0]![1][0]}`, await signIn('dana@x.com'))).text()
 }
 
 describe('booking form', () => {

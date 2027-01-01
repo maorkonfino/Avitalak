@@ -130,6 +130,34 @@ account.post('/logout', async (c) => {
 
 const DONE: Record<string, string> = { booked: 'התור נקבע! שלחנו אישור במייל.', moved: 'התור עודכן.', cancelled: 'התור בוטל.' }
 
+/** 20270601T070000Z, as both calendars want it. */
+const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '')
+const title = (a: Appointment) => `${a.treatment_name} · Avital`
+
+const googleLink = (a: Appointment) =>
+  `https://calendar.google.com/calendar/render?${new URLSearchParams({
+    action: 'TEMPLATE',
+    text: title(a),
+    dates: `${stamp(a.start_ms)}/${stamp(a.end_ms)}`,
+    location: a.address,
+  })}`
+
+function calendarFile(a: Appointment): string {
+  // In this format a comma, a semicolon and a backslash have meanings of their own.
+  const text = (v: string) => v.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//avitalak.co.il//HE',
+    'BEGIN:VEVENT',
+    `UID:appointment-${a.id}@avitalak.co.il`,
+    `DTSTAMP:${stamp(Date.now())}`,
+    `DTSTART:${stamp(a.start_ms)}`,
+    `DTEND:${stamp(a.end_ms)}`,
+    `SUMMARY:${text(title(a))}`,
+    `LOCATION:${text(a.address)}`,
+    'END:VEVENT', 'END:VCALENDAR', '',
+  ].join('\r\n')
+}
+
 async function accountPage(c: Context<App>, opts: { error?: string; status?: 400 } = {}) {
   const user = c.get('user')!
   const client = await getClientByEmail(c.env.DB, user.email)
@@ -167,6 +195,10 @@ async function accountPage(c: Context<App>, opts: { error?: string; status?: 400
             <li>
               <strong>{a.treatment_name}</strong>
               <p>{formatHe(a.start_ms)} · {priceOf(a)}<br />{a.address}</p>
+              <div class="choices">
+                <a class="button ghost" href={googleLink(a)} target="_blank" rel="noopener">הוספה ליומן Google</a>
+                <a class="button ghost" href={`/account/${a.id}/calendar.ics`}>הוספה ליומן בטלפון</a>
+              </div>
               {canClientChange(a.start_ms, now) ? (
                 <div class="choices">
                   <a class="button ghost" href={`/account/${a.id}/move`}>שינוי מועד</a>
@@ -235,6 +267,16 @@ account.post('/account/updates', requireUser, async (c) => {
     .bind(yes ? 1 : 0, yes && smsConfigured(c.env) ? 1 : 0, Date.now(), c.get('user')!.email)
     .run()
   return c.redirect('/account')
+})
+
+account.get('/account/:id/calendar.ics', requireUser, async (c) => {
+  const a = await ownAppointment(c)
+  if (!a) return c.notFound()
+  return c.body(calendarFile(a), 200, {
+    'content-type': 'text/calendar; charset=utf-8',
+    // Inline, so a phone offers to add it rather than to save a file.
+    'content-disposition': 'inline; filename="avital.ics"',
+  })
 })
 
 account.get('/account/:id/move', requireUser, async (c) => {

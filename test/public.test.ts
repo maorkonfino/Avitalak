@@ -35,7 +35,7 @@ describe('public pages', () => {
   })
   it('puts the sign-in icon first in the header, which is the right-hand side in Hebrew', async () => {
     const { html } = await page('/')
-    expect(html).toMatch(/<header[^>]*><a class="account signin" href="\/login" aria-label="להתחברות">/)
+    expect(html).toMatch(/<header[^>]*><a class="account" href="\/login" aria-label="להתחברות">/)
     expect(html).not.toContain('>דף בית<')
   })
   it('opens with a headline and buttons to book and to WhatsApp', async () => {
@@ -84,10 +84,8 @@ describe('public pages', () => {
 describe('asking customers to sign in', () => {
   it('says so in words to whoever is signed out, and not to whoever is in', async () => {
     const out = await (await get('/')).text()
-    expect(out).toMatch(/<a class="account signin" href="\/login"[^>]*>.*?<span>התחברות<\/span><\/a>/s)
     expect(out).toContain('כבר לקוחה שלי?')
     const signedIn = await (await get('/', await signIn('dana@x.com'))).text()
-    expect(signedIn).not.toContain('signin')
     expect(signedIn).not.toContain('כבר לקוחה שלי?')
   })
 })

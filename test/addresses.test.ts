@@ -38,8 +38,8 @@ describe('treatment addresses', () => {
 
   it('shows it while booking, and puts it in the email and on the appointment', async () => {
     expect(await page('/book/3')).toContain(SECOND)
-    expect(await page(`/book/3/details?start=${start}`)).toContain(SECOND)
     const cookie = await signIn('dana@x.com')
+    expect(await page(`/book/3/details?start=${start}`, cookie)).toContain(SECOND)
     await post('/book/3/details', { start: String(start), first_name: 'דנה', last_name: 'לוי', phone: '0501234567', email: 'dana@x.com', policy: 'on' }, cookie)
     const id = (await env.DB.prepare('SELECT id FROM appointments').first<{ id: number }>())!.id
     expect((await getAppointment(env.DB, id))!.address).toBe(SECOND)

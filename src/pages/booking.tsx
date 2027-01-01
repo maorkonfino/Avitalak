@@ -152,6 +152,20 @@ function DetailsPage({ t, address, start, client, email, user, error, sms, typed
 booking.get('/book/:id', async (c) => {
   const t = await findTreatment(c)
   if (!t) return c.notFound()
+  if (!c.get('user')) {
+    return c.html(
+      <Layout title={t.name} user={null}>
+        <section class="panel center">
+          <h1>{t.name}</h1>
+          <p>{duration(t.duration_min)} · {priceOf(t)}</p>
+          <p>{await addressOf(c.env.DB, t.address_id)}</p>
+          {t.description && <p class="pre">{t.description}</p>}
+          <p class="notice"><strong>כדי לקבוע תור צריך להתחבר.</strong><br />בלי סיסמה: נשלח קוד לדוא"ל. גם לקוחות חדשות.</p>
+          <p><a class="button" href={`/login?next=/book/${t.id}`}>להתחברות</a></p>
+        </section>
+      </Layout>,
+    )
+  }
   return picker(c, t, { first: c.req.query('first'), date: c.req.query('date'), notice: c.req.query('waiting') ? 'נרשמת לרשימת ההמתנה.' : undefined })
 })
 
@@ -160,6 +174,7 @@ booking.get('/book/:id/details', async (c) => {
   if (!t) return c.notFound()
   const start = Number(c.req.query('start'))
   const user = c.get('user')
+  if (!user) return c.redirect(`/login?next=/book/${t.id}`)
   const client = user ? await getClientByEmail(c.env.DB, user.email) : null
   const v = await visit(c.env.DB, t, client?.id, c.req.query('first') ?? '')
   if (v.ask) return picker(c, t)

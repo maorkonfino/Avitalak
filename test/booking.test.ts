@@ -33,7 +33,7 @@ const apptOf = async (email: string) => (await forClient(env.DB, (await getClien
 
 describe('booking', () => {
   it('offers the free times of a day', async () => {
-    const html = await (await get(`/book/3?date=${date}`)).text()
+    const html = await (await get(`/book/3?date=${date}`, await signIn('dana@x.com'))).text()
     expect(html).toContain(`value="${slots[0]}"`)
   })
   it('books after the emailed code and tells both sides', async () => {

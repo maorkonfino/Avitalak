@@ -145,6 +145,6 @@ describe('SMS', () => {
 
   it('asks separately for SMS promotions while booking', async () => {
     const { start } = await book('')
-    expect(await (await get(`/book/3/details?start=${start + 7 * 86_400_000}`)).text()).toContain('name="smsOptin"')
+    expect(await (await get(`/book/3/details?start=${start + 7 * 86_400_000}`, await signIn('dana@x.com'))).text()).toContain('name="smsOptin"')
   })
 })

@@ -49,12 +49,11 @@ export function Layout({ title, user, children, admin }: { title: string; user?:
             <>
               <header>
                 {/* First in the row, so it sits on the right, where Hebrew reading starts. */}
-                <a class={user ? 'account' : 'account signin'} href={user ? '/account' : '/login'} aria-label={user ? 'האזור שלי' : 'להתחברות'}>
+                <a class="account" href={user ? '/account' : '/login'} aria-label={user ? 'האזור שלי' : 'להתחברות'}>
                   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                     <circle cx="12" cy="8" r="4" />
                     <path d="M4 21c1-4.5 4.5-6 8-6s7 1.5 8 6" />
                   </svg>
-                  {!user && <span>התחברות</span>}
                 </a>
                 <a href="/" class="logo">
                   <img src="/logo.avif" alt="avital - כשהיופי טבעי לך" width="136" height="60" />
